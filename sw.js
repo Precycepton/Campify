@@ -1,19 +1,23 @@
-const V = 'campify-v1';
-const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
+const V = 'auralis-v1';
+const ASSETS = ['./', './index.html', './style.css', './core.js', './engine.js', './ui.js', './manifest.json', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
+// Network first (so updates show up right away), cache fallback (so it still opens offline).
 self.addEventListener('fetch', e => {
   const r = e.request;
   if (r.method !== 'GET' || new URL(r.url).origin !== location.origin) return;
-  e.respondWith(caches.match(r, { ignoreSearch: true }).then(hit => {
-    const net = fetch(r).then(res => {
-      if (res.ok) { const cp = res.clone(); caches.open(V).then(c => c.put(r, cp)); }
+  e.respondWith((async () => {
+    const cache = await caches.open(V);
+    try {
+      const res = await Promise.race([fetch(r), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 4000))]);
+      if (res && res.ok) cache.put(r, res.clone());
       return res;
-    }).catch(() => hit || caches.match('./index.html'));
-    return hit || net;
-  }));
+    } catch (err) {
+      return (await cache.match(r, { ignoreSearch: true })) || (await cache.match('./index.html'));
+    }
+  })());
 });
