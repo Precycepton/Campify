@@ -437,7 +437,7 @@ setInterval(()=>{if(S.sleep&&!S.sleep.eot)ui()},30000);
     if(pref){PREF_KEYS.forEach(k=>{if(pref[k]!==undefined)S[k]=pref[k]});if(!S.eq||!Array.isArray(S.eq.g))S.eq={preset:'Flat',g:Array(10).fill(0)};
       const q=pref.q;if(q&&q.order&&q.order.length&&q.order.every(i=>S.songs.has(i))&&(q.base||[]).every(i=>S.songs.has(i))){S.q=q;S.cur=q.order[q.pos]||null;if(S.cur)S.resume={id:S.cur,t:pref.t||0};else S.q.pos=-1}}
   }catch(e){toast('Storage unavailable in this browser mode')}
-  if(!S.wmig){S.wmig=1;if(S.wall!=='custom')S.wall='online'}if(S.wall==='custom'&&!Wall.has)S.wall='online';if(!['online','moon','mountains','city','clouds','custom'].includes(S.wall))S.wall='online';if(!Array.isArray(S.wcats)||!S.wcats.length)S.wcats=['city'];
+  if(!S.wmig2){S.wmig2=1;S.wblur=0;S.wdim=20}if(!S.wmig){S.wmig=1;if(S.wall!=='custom')S.wall='online'}if(S.wall==='custom'&&!Wall.has)S.wall='online';if(!['online','moon','mountains','city','clouds','custom'].includes(S.wall))S.wall='online';if(!Array.isArray(S.wcats)||!S.wcats.length)S.wcats=['city'];
   applyVol(D());decks.forEach(prepDeck);FX.size();Wall.render();applyTheme();
   route();ui();if(S.cur){const s=S.songs.get(S.cur);updateMeta(s);applyAmbient(s)}
   if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});

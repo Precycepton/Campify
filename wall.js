@@ -63,7 +63,7 @@ const Wall=(()=>{
   const SCENE_NAMES={moon:'Moonlit lake',mountains:'Mountains',city:'Night city',clouds:'Cloudy sky'};
   function paint(c,kind,W,H){c.clearRect(0,0,W,H);(SCENES[kind]||sceneMoon)(c,W,H)}
   function thumb(kind){if(tc[kind])return tc[kind];const t=document.createElement('canvas');t.width=240;t.height=150;paint(t.getContext('2d'),kind,240,150);return tc[kind]=t.toDataURL('image/jpeg',.72)}
-  function vars(){const s=document.documentElement.style;s.setProperty('--wb',S.wblur+'px');s.setProperty('--dim',S.wdim/100)}
+  function vars(){document.body.classList.toggle('wblur',S.wblur>0);const s=document.documentElement.style;s.setProperty('--wb',S.wblur+'px');s.setProperty('--dim',S.wdim/100)}
   function drawBase(){const W=innerWidth+48,H=innerHeight+48,k=Math.min(1,1200/Math.max(W,H));cv.width=Math.round(W*k);cv.height=Math.round(H*k);paint(cv.getContext('2d'),SCENES[S.wall]?S.wall:'moon',cv.width,cv.height)}
 
   /* ---------- online anime scenery (Wallhaven API: SFW + anime category only) ---------- */

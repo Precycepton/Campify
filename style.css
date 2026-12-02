@@ -360,3 +360,43 @@ body.haswp #dim{background:linear-gradient(180deg,rgba(2,5,11,calc(var(--dim) + 
 #nav{backdrop-filter:blur(26px) saturate(150%);box-shadow:0 10px 30px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.12)}}
 body.lowfx #bar,body.lowfx #nav,body.lowfx #np,body.lowfx #side,body.lowfx .set,body.lowfx .sbox,body.lowfx .panel,body.lowfx #toast,body.lowfx .empty{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(9,15,25,.88)}
 @media (max-width:860px){#nav{margin:0 10px calc(8px + env(safe-area-inset-bottom));padding:6px 4px;border:1px solid rgba(190,220,255,.16);border-radius:24px;background:linear-gradient(180deg,rgba(24,36,54,.5),rgba(8,14,24,.74))}}
+
+/* ===== Premium glass refinement ===== */
+:root{--wb:0px;--bf:blur(18px) saturate(140%);--smoke:rgba(12,20,34,.40);--smoke2:rgba(9,15,26,.56);
+ --gloss:linear-gradient(150deg,rgba(255,255,255,.17) 0%,rgba(255,255,255,.05) 34%,rgba(255,255,255,0) 60%,rgba(170,215,255,.07) 100%)}
+#wall{inset:0;filter:none}
+body.wblur #wall{inset:-24px;filter:blur(var(--wb))}
+body.haswp #dim{background:linear-gradient(180deg,rgba(2,5,11,calc(var(--dim)*.9)) 0%,rgba(2,5,11,calc(var(--dim)*.55)) 38%,rgba(2,5,11,calc(var(--dim) + .12)) 100%)}
+/* cards + tiles: light frosted glass with gloss */
+.card,.tile{background:var(--gloss),rgba(14,24,42,.34);-webkit-backdrop-filter:blur(14px) saturate(145%);backdrop-filter:blur(14px) saturate(145%);box-shadow:0 8px 22px rgba(0,0,0,.26),inset 0 1px 0 rgba(255,255,255,.22),inset 0 -12px 20px rgba(0,0,0,.10)}
+.card::before,.tile::before{opacity:.5}
+.card{width:126px;padding:7px 7px 9px;border-radius:16px}
+.card .cv{border-radius:11px;margin-bottom:8px;box-shadow:0 6px 16px rgba(0,0,0,.45)}
+.card .t{font-size:13px;font-weight:650;line-height:1.25;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;padding:0 2px}
+.card .a{font-size:11.5px;line-height:1.3;opacity:.72;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;padding:0 2px;margin-top:2px}
+.tile{border-radius:15px;font-size:13.5px;font-weight:650}
+.tile .cv{width:46px;height:46px}
+.chip,.tabs,.btn.ghost,.sbox,.set,.stat{background:var(--gloss),var(--smoke)}
+.sech h2,h2{font-size:18px;font-weight:700;letter-spacing:-.015em;margin-bottom:10px}
+section{margin-bottom:22px}
+.sech h2{text-shadow:0 1px 10px rgba(0,0,0,.35)}
+/* mini-player */
+@media(max-width:899px){
+ #bar{margin:0 10px 6px;padding:6px 8px 8px;border-radius:20px;background:var(--gloss),linear-gradient(180deg,rgba(26,40,62,.46),rgba(7,12,22,.66));-webkit-backdrop-filter:blur(18px) saturate(150%);backdrop-filter:blur(18px) saturate(150%);box-shadow:0 12px 30px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.2),inset 0 -8px 16px rgba(0,0,0,.18)}
+ .bi .thw{width:38px;height:38px;border-radius:9px;box-shadow:0 4px 12px rgba(0,0,0,.5)}
+ .bi .t{font-size:13.5px;font-weight:650}.bi .a{font-size:11.5px}
+ .play{width:36px;height:36px;font-size:22px}
+ .mprog{left:14px;right:14px;bottom:3px;height:2px;border-radius:2px;background:rgba(255,255,255,.14)}
+ .mprog i{background:linear-gradient(90deg,var(--ice2),var(--ice));box-shadow:0 0 8px rgba(155,216,255,.6);transition:width .25s linear}
+ #nav{margin:0 12px calc(8px + env(safe-area-inset-bottom));padding:4px 6px;border-radius:22px;background:var(--gloss),linear-gradient(180deg,rgba(14,22,38,.5),rgba(4,8,16,.72));-webkit-backdrop-filter:blur(20px) saturate(150%);backdrop-filter:blur(20px) saturate(150%);box-shadow:0 12px 30px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.18)}
+ #nav .nl{position:relative;gap:2px;font-size:10.5px;font-weight:600;padding:6px 0 5px;letter-spacing:.01em}
+ #nav .nl .i{font-size:22px}
+ #nav .nl.on{color:#fff}#nav .nl.on .i{color:var(--ice);filter:drop-shadow(0 0 6px rgba(155,216,255,.5))}
+ #nav .nl.on::before{content:"";position:absolute;top:0;left:50%;width:18px;height:2.5px;margin-left:-9px;border-radius:3px;background:var(--ice);box-shadow:0 0 10px rgba(155,216,255,.8)}
+}
+#np .artbg{filter:blur(34px) saturate(1.05) brightness(.5)}
+.ib.prof{box-shadow:0 0 0 1px rgba(255,255,255,.3) inset,0 4px 12px rgba(0,0,0,.35)}
+.mobtop{align-items:center}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.card,.tile,#bar,#nav,.set,.panel,#np,#side{background:rgba(10,17,29,.9)}}
+body.lowfx .card,body.lowfx .tile{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(12,20,34,.72)}
+@media (prefers-reduced-motion:reduce){.wl{transition:none}.card,.tile{transition:none}}
