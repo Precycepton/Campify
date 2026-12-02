@@ -63,7 +63,7 @@ const dbAll=n=>rq(os(n).getAll()),dbGet=(n,k)=>rq(os(n).get(k)),dbPut=(n,v)=>rq(
 const txDone=(names,fn)=>new Promise((ok,no)=>{const t=db.transaction(names,'readwrite');fn(t);t.oncomplete=ok;t.onerror=()=>no(t.error);t.onabort=()=>no(t.error)});
 
 /* ---------- state ---------- */
-const PREF_KEYS=['vol','shuffle','repeat','speed','xf','autoplay','norm','eqOn','eq','viz','theme','ambient','anim','view','sort','wall','wblur','wdim','wcats','wrot','wq','wcur','wproxy'];
+const PREF_KEYS=['vol','shuffle','repeat','speed','xf','autoplay','norm','eqOn','eq','viz','theme','ambient','anim','view','sort','wall','wblur','wdim','wmig','wcats','wrot','wq','wcur','wproxy'];
 const S={songs:new Map(),pl:[],route:{n:'home'},q:{base:[],order:[],pos:-1,ctx:'Library'},cur:null,
   shuffle:false,repeat:0,vol:1,speed:1,xf:0,autoplay:true,norm:false,eqOn:false,eq:{preset:'Flat',g:Array(10).fill(0)},viz:false,
   theme:'midnight',wall:'online',wcats:['city','rain','sunset','sakura','moon','stars'],wrot:0,wq:'full',wcur:null,wproxy:'',wblur:2,wdim:30,ambient:true,anim:false,view:'grid',sort:'recent',query:'',sf:'all',drag:false,sleep:null,resume:null,tab:'play'};

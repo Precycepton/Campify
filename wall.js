@@ -78,13 +78,10 @@ const Wall=(()=>{
       try{const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),9000);const r=await fetch(u,{signal:ctl.signal,cache:'no-store'});clearTimeout(t);if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();if(!j||!Array.isArray(j.data))throw new Error('bad response');provIdx=i;return j}
       catch(e){last=e}}
     throw last||new Error('offline')}
-  const poolKey=c=>'auralis-pool-'+c+(innerHeight>innerWidth?'-p':'-l');
-  async function pool(cat,force){const key=poolKey(cat),c=!force&&lsGet(key,null);if(c&&Date.now()-c.t<864e5&&c.items.length)return c.items;
-    const portrait=innerHeight>innerWidth,page=1+Math.floor(Math.random()*4);
-    const mk=ratio=>`https://wallhaven.cc/api/v1/search?q=${encodeURIComponent(CATS[cat][1]+NOCHAR)}&categories=010&purity=100&sorting=favorites&order=desc&atleast=1600x900${ratio?'&ratios=portrait':''}&page=${page}`;
-    let j=await getJSON(mk(portrait));if(portrait&&j.data.length<6)j=await getJSON(mk(false));
-    const items=j.data.filter(d=>d.path&&d.purity==='sfw'&&d.category==='anime').map(d=>({i:d.id,p:d.path,t:(d.thumbs&&(d.thumbs.original||d.thumbs.large))||d.path,r:d.resolution,u:d.url||('https://wallhaven.cc/w/'+d.id),c:cat}));
-    if(!items.length)throw new Error('no results');lsSet(key,{t:Date.now(),items});return items}
+  async function manifest(force){const c=!force&&lsGet('auralis-man',null);if(c&&Date.now()-c.t<432e5&&(c.l.length+c.p.length))return c;
+    const r=await fetch('wallpapers.json?'+(force?Date.now():''),{cache:force?'reload':'default'});if(!r.ok)throw new Error('no manifest');const j=await r.json();
+    const m={t:Date.now(),l:(j.l||[]).slice(0,120),p:(j.p||[]).slice(0,120)};if(!m.l.length&&!m.p.length)throw new Error('empty');lsSet('auralis-man',m);return m}
+  async function pool(force){const m=await manifest(force),portrait=innerHeight>innerWidth;let a=portrait?m.p:m.l;if(a.length<8)a=[...m.p,...m.l];return a}
   function pick(items){const seen=lsGet('auralis-seen',[]);let f=items.filter(x=>!seen.includes(x.i));if(!f.length)f=items;return f[Math.floor(Math.random()*f.length)]}
   function markSeen(id){const s=lsGet('auralis-seen',[]).filter(x=>x!==id);s.push(id);lsSet('auralis-seen',s.slice(-80))}
   function loadImg(url){return new Promise((ok,no)=>{const im=new Image();im.decoding='async';const t=setTimeout(()=>no(new Error('timeout')),25000);im.onload=()=>{clearTimeout(t);(im.decode?im.decode().catch(()=>{}):Promise.resolve()).then(()=>ok(url))};im.onerror=()=>{clearTimeout(t);no(new Error('image failed'))};im.src=url})}
@@ -94,8 +91,8 @@ const Wall=(()=>{
   function tellSW(url){try{if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.controller.postMessage({t:'wall',url})}catch(e){}}
   async function show(it){const url=urlFor(it);await loadImg(url);swap(url);S.wcur=it;markSeen(it.i);tellSW(url);savePrefs();setMsg('')}
   async function next(o={}){if(S.wall!=='online')return;if(loading&&!o.force)return;setMsg('Finding scenery…',true);
-    const cats=(S.wcats&&S.wcats.length?S.wcats:['city']);let err;
-    for(let n=0;n<3;n++){try{const cat=cats[Math.floor(Math.random()*cats.length)],items=await pool(cat,o.refresh&&n===0);await show(pick(items));startRot();return true}catch(e){err=e;if(!navigator.onLine)break}}
+    let err;
+    for(let n=0;n<3;n++){try{const items=await pool(o.refresh&&n===0);await show(pick(items));startRot();return true}catch(e){err=e;if(!navigator.onLine)break}}
     setMsg(navigator.onLine?'Couldn’t load a wallpaper. Using what’s saved.':'You’re offline. Using your saved wallpaper.');return false}
   async function restore(){ // show last wallpaper (served from cache when offline), else fetch a new one
     if(S.wcur&&S.wcur.p){try{await loadImg(urlFor(S.wcur));swap(urlFor(S.wcur));setMsg('');startRot();return}catch(e){}}
@@ -110,6 +107,6 @@ const Wall=(()=>{
     vars()}
   function setCustom(blob){if(customUrl)URL.revokeObjectURL(customUrl);customUrl=blob?URL.createObjectURL(blob):null;hasBlob=!!blob}
   function resize(){drawBase()}
-  return{render,resize,vars,thumb,setCustom,next,restore,startRot,CATS,SCENE_NAMES,
-    refresh:()=>{Object.keys(CATS).forEach(c=>{try{localStorage.removeItem(poolKey(c))}catch(e){}});return next({force:1,refresh:1})},
+  return{render,resize,vars,thumb,setCustom,next,restore,startRot,
+    refresh:()=>{try{localStorage.removeItem('auralis-man')}catch(e){};return next({force:1,refresh:1})},
     get has(){return hasBlob},get url(){return customUrl},get cur(){return curUrl},get busy(){return loading},get msg(){return msg}}})();

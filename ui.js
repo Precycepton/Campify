@@ -147,10 +147,9 @@ function vSettings(){const sl=S.sleep?(S.sleep.eot?'End of song':Math.max(1,Math
    <div class="sr col"><div class="chips" style="margin:0;flex-wrap:wrap">${Object.keys(EQP).map(k=>`<button class="chip${S.eq.preset===k?' on':''}" data-eqp="${k}">${k}</button>`).join('')}</div>
    <div class="eqw">${EQF.map((f,i)=>`<label><span>${S.eq.g[i]>0?'+':''}${S.eq.g[i]}</span><input type="range" min="-12" max="12" step="1" value="${S.eq.g[i]}" data-eqb="${i}" style="--p:100%" aria-label="${f} Hz"><span>${f>=1000?f/1000+'k':f}</span></label>`).join('')}</div></div></div>
   <h2>Appearance</h2><div class="set">
-   <div class="sr col"><div>Wallpaper<small>Real anime scenery from Wallhaven (safe-for-work only), cached for offline.</small></div>
-    <div class="walls"><button class="wp${S.wall==='online'?' on':''}" data-wall="online"><img src="${Wall.cur&&S.wall==='online'?Wall.cur:Wall.thumb('moon')}" alt=""><span>Anime scenery</span></button>${Object.entries(Wall.SCENE_NAMES).map(([k,l])=>`<button class="wp${S.wall===k?' on':''}" data-wall="${k}"><img src="${Wall.thumb(k)}" alt=""><span>${l}</span></button>`).join('')}${Wall.has?`<button class="wp${S.wall==='custom'?' on':''}" data-wall="custom"><img src="${Wall.url}" alt=""><span>Your photo</span></button>`:''}<button class="wp add" data-c="wallpick"><div style="text-align:center">${ic('image')}<div>Upload photo</div></div></button></div>
+   <div class="sr col"><div>Wallpaper<small>Real anime scenery, refreshed weekly and cached for offline.</small></div>
+    <div class="walls"><button class="wp${S.wall==='online'?' on':''}" data-wall="online"><img src="${Wall.cur&&S.wall==='online'?Wall.cur:Wall.thumb('moon')}" alt=""><span>Anime scenery</span></button>${Wall.has?`<button class="wp${S.wall==='custom'?' on':''}" data-wall="custom"><img src="${Wall.url}" alt=""><span>Your photo</span></button>`:''}<button class="wp add" data-c="wallpick"><div style="text-align:center">${ic('image')}<div>Upload photo</div></div></button></div>
     <div class="wstat" id="wstat">${esc(Wall.msg)}</div>
-    <div class="chips2">${Object.entries(Wall.CATS).map(([k,v])=>`<button class="${S.wcats.includes(k)?'on':''}" data-wcat="${k}">${v[0]}</button>`).join('')}</div>
     <div class="chips2"><button data-c="wallnext">${Wall.busy?'Loading…':'Randomize'}</button><button data-c="wallrefresh">Refresh online images</button></div></div>
    <div class="sr col"><div>Auto-rotate<small>Change the wallpaper automatically while the app is open.</small></div><div class="chips2">${[[0,'Off'],[15,'15 min'],[60,'1 hour'],[360,'6 hours'],[1440,'Daily']].map(([m,l])=>`<button class="${S.wrot===m?'on':''}" data-wrot="${m}">${l}</button>`).join('')}</div></div>
    <div class="sr"><div>Save data<small>Load smaller wallpaper images on mobile connections.</small></div>${sw('wqs',S.wq==='save')}</div>
@@ -343,7 +342,6 @@ document.addEventListener('click',async e=>{
   const tg=e.target.closest('[data-tog]');if(tg){toggleSet(tg);return}
   const eqp=e.target.closest('[data-eqp]');if(eqp){S.eq={preset:eqp.dataset.eqp,g:[...EQP[eqp.dataset.eqp]]};if(!S.eqOn){S.eqOn=true}useGraph();savePrefs();render();return}
   const wp=e.target.closest('[data-wall]');if(wp){S.wall=wp.dataset.wall;Wall.render();savePrefs();$$('[data-wall]').forEach(b=>b.classList.toggle('on',b===wp));return}
-  const wc=e.target.closest('[data-wcat]');if(wc){const k=wc.dataset.wcat,i=S.wcats.indexOf(k);if(i>=0){if(S.wcats.length>1)S.wcats.splice(i,1)}else S.wcats.push(k);wc.classList.toggle('on',S.wcats.includes(k));savePrefs();return}
   const wr=e.target.closest('[data-wrot]');if(wr){S.wrot=+wr.dataset.wrot;$$('[data-wrot]').forEach(b=>b.classList.toggle('on',b===wr));Wall.startRot();savePrefs();return}
   const sf=e.target.closest('[data-sf]');if(sf){S.sf=sf.dataset.sf;$('#results').innerHTML=results();return}
   const rs=e.target.closest('[data-rs]');if(rs){S.query=rs.dataset.rs;$('#q').value=S.query;$('#results').innerHTML=results();return}
@@ -439,7 +437,7 @@ setInterval(()=>{if(S.sleep&&!S.sleep.eot)ui()},30000);
     if(pref){PREF_KEYS.forEach(k=>{if(pref[k]!==undefined)S[k]=pref[k]});if(!S.eq||!Array.isArray(S.eq.g))S.eq={preset:'Flat',g:Array(10).fill(0)};
       const q=pref.q;if(q&&q.order&&q.order.length&&q.order.every(i=>S.songs.has(i))&&(q.base||[]).every(i=>S.songs.has(i))){S.q=q;S.cur=q.order[q.pos]||null;if(S.cur)S.resume={id:S.cur,t:pref.t||0};else S.q.pos=-1}}
   }catch(e){toast('Storage unavailable in this browser mode')}
-  if(S.wall==='custom'&&!Wall.has)S.wall='online';if(!['online','moon','mountains','city','clouds','custom'].includes(S.wall))S.wall='online';if(!Array.isArray(S.wcats)||!S.wcats.length)S.wcats=['city'];
+  if(!S.wmig){S.wmig=1;if(S.wall!=='custom')S.wall='online'}if(S.wall==='custom'&&!Wall.has)S.wall='online';if(!['online','moon','mountains','city','clouds','custom'].includes(S.wall))S.wall='online';if(!Array.isArray(S.wcats)||!S.wcats.length)S.wcats=['city'];
   applyVol(D());decks.forEach(prepDeck);FX.size();Wall.render();applyTheme();
   route();ui();if(S.cur){const s=S.songs.get(S.cur);updateMeta(s);applyAmbient(s)}
   if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
