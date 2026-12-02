@@ -424,3 +424,31 @@ section{margin-bottom:26px}.sech{margin-bottom:2px}
 .ib.prof{box-shadow:0 0 0 1px rgba(255,255,255,.35) inset,0 3px 10px rgba(0,0,0,.3)}
 #np{background:rgba(8,9,13,.5)}
 body.lowfx .card,body.lowfx .tile{background:rgba(14,16,20,.7)}
+
+/* ===== Smoked glass final: material polish ===== */
+:root{--mute:#b4c0cd;--glass-fill:rgba(18,20,24,.30);
+ --gloss:linear-gradient(180deg,rgba(255,255,255,.13) 0,rgba(255,255,255,.035) 26%,rgba(255,255,255,0) 50%);
+ --edge:inset 0 .5px 0 rgba(255,255,255,.42),inset 0 0 0 .5px rgba(255,255,255,.09),inset 0 -.5px 0 rgba(0,0,0,.3)}
+.card,.tile{background:var(--gloss),var(--glass-fill);-webkit-backdrop-filter:blur(14px) saturate(100%);backdrop-filter:blur(14px) saturate(100%);box-shadow:var(--edge),0 1px 2px rgba(0,0,0,.25),0 10px 22px rgba(0,0,0,.22)}
+.card::before,.tile::before{opacity:.18}
+.card:hover,.tile:hover{background:var(--gloss),rgba(24,27,32,.34)}
+.card .t,.tile span{color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.55)}
+.card .a{color:#d3dce6;opacity:1;text-shadow:0 1px 5px rgba(0,0,0,.6)}
+.sech button,.sech h2{text-shadow:0 1px 8px rgba(0,0,0,.55)}
+.sech button{color:#c4d0dc}
+/* quick actions: small icy glass chip instead of a solid blue block */
+.tile{padding:6px 10px 6px 6px;gap:10px}
+.tile .cv{width:38px;height:38px;border-radius:11px;background:rgba(255,255,255,.07);box-shadow:inset 0 .5px 0 rgba(255,255,255,.4),inset 0 0 0 .5px rgba(190,225,255,.22);display:grid;place-items:center}
+.tile .cv .th{width:100%;height:100%;background:none!important;color:var(--ice);display:grid;place-items:center}
+.tile .cv .th svg{width:18px;height:18px;filter:drop-shadow(0 0 6px rgba(155,216,255,.45))}
+.tile .cv img{border-radius:10px}
+/* mini-player */
+@media(max-width:899px){
+ #bar{background:var(--gloss),linear-gradient(180deg,rgba(22,24,28,.36),rgba(8,9,12,.54));-webkit-backdrop-filter:blur(16px) saturate(100%);backdrop-filter:blur(16px) saturate(100%)}
+ #nav{background:var(--gloss),linear-gradient(180deg,rgba(18,20,24,.40),rgba(6,7,10,.58));-webkit-backdrop-filter:blur(16px) saturate(100%);backdrop-filter:blur(16px) saturate(100%)}
+ .play{width:32px;height:32px;font-size:19px;box-shadow:inset 0 1px 0 rgba(255,255,255,.85),inset 0 -3px 6px rgba(60,130,190,.35),0 3px 10px rgba(0,0,0,.4)}
+ #bar .bi .a{color:#cfd9e4}
+}
+.chip,.tabs,.sbox,.set,.stat,.empty{background:var(--gloss),rgba(16,18,22,.34)}
+.tile .cv .th,.tile .cv .th.favth,.tile .cv .th.cyan{color:var(--ice)!important}.tile .cv .th svg{fill:currentColor}
+.tile .cv .th.favth .i,.tile .cv .th .i{color:var(--ice)!important}
