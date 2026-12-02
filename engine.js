@@ -177,3 +177,10 @@ const FX=(()=>{const cv=$('#stars'),cx=cv.getContext('2d');let W=0,H=0,stars=[],
   return{size,run,draw:()=>draw(0,false),get w(){return W},get h(){return H}}})();
 document.addEventListener('visibilitychange',()=>FX.run());
 let rsT=0;addEventListener('resize',()=>{if(innerWidth!==FX.w||Math.abs(innerHeight-FX.h)>160){FX.size();FX.run();clearTimeout(rsT);rsT=setTimeout(()=>Wall.render(),250)}});
+
+/* performance fallback: if frames are slow right after load, drop backdrop blur */
+(()=>{if(!CSS.supports('backdrop-filter','blur(1px)')&&!CSS.supports('-webkit-backdrop-filter','blur(1px)')){document.body.classList.add('lowfx');return}
+  let n=0,t0=0,slow=0;const f=t=>{if(!t0)t0=t;if(t-t0>1000){n++;if(t-t0>1600){} }
+    if(document.hidden){return}
+    const dt=t-(f.p||t);f.p=t;if(dt>50)slow++;if(++n<140)requestAnimationFrame(f);else if(slow>22)document.body.classList.add('lowfx')};
+  setTimeout(()=>requestAnimationFrame(f),2500)})();

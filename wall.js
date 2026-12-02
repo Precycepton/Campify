@@ -1,7 +1,7 @@
 'use strict';
 /* Procedural night wallpapers (no image downloads) + custom photo support */
 const Wall=(()=>{
-  const wrap=$('#wall'),cv=$('#wallc'),tc={};let customUrl=null,hasBlob=false;
+  const wrap=$('#wall'),cv=$('#wallc'),L=[$('#wl1'),$('#wl2')],tc={};let customUrl=null,hasBlob=false,front=0,curUrl=null,loading=false,msg='',lastChange=Date.now(),rotT=0,provIdx=0;
   const NAMES={moon:'Moonlit lake',mountains:'Mountains',city:'Night city',clouds:'Cloudy sky'};
   const grad=(c,y0,y1,stops)=>{const g=c.createLinearGradient(0,y0,0,y1);stops.forEach(([p,col])=>g.addColorStop(p,col));return g};
   function glow(c,x,y,rad,rgb,a){const g=c.createRadialGradient(x,y,0,x,y,rad);g.addColorStop(0,`rgba(${rgb},${a})`);g.addColorStop(.4,`rgba(${rgb},${a*.35})`);g.addColorStop(1,`rgba(${rgb},0)`);c.fillStyle=g;c.fillRect(x-rad,y-rad,rad*2,rad*2)}
@@ -60,12 +60,56 @@ const Wall=(()=>{
     for(let i=0;i<22;i++){const x=mx+(r()-.5)*W*.9,y=my+(r()-.4)*H*.5,w=W*(.12+r()*.25);cloud(c,x,y,w,w*.14,.07+r()*.08,'140,180,230')}
     ridge(c,W,H,H*.97,H*.07,51,[[0,'#02060c'],[1,'#010307']],{rough:.6});vignette(c,W,H,.55)}
   const SCENES={moon:sceneMoon,mountains:sceneMountains,city:sceneCity,clouds:sceneClouds};
+  const SCENE_NAMES={moon:'Moonlit lake',mountains:'Mountains',city:'Night city',clouds:'Cloudy sky'};
   function paint(c,kind,W,H){c.clearRect(0,0,W,H);(SCENES[kind]||sceneMoon)(c,W,H)}
   function thumb(kind){if(tc[kind])return tc[kind];const t=document.createElement('canvas');t.width=240;t.height=150;paint(t.getContext('2d'),kind,240,150);return tc[kind]=t.toDataURL('image/jpeg',.72)}
   function vars(){const s=document.documentElement.style;s.setProperty('--wb',S.wblur+'px');s.setProperty('--dim',S.wdim/100)}
-  function render(){const W=innerWidth+48,H=innerHeight+48,custom=S.wall==='custom'&&customUrl;
-    if(custom){cv.style.display='none';wrap.style.backgroundImage=`url(${customUrl})`}
-    else{wrap.style.backgroundImage='';cv.style.display='';const k=Math.min(1,1400/Math.max(W,H));cv.width=Math.round(W*k);cv.height=Math.round(H*k);paint(cv.getContext('2d'),SCENES[S.wall]?S.wall:'moon',cv.width,cv.height)}
+  function drawBase(){const W=innerWidth+48,H=innerHeight+48,k=Math.min(1,1200/Math.max(W,H));cv.width=Math.round(W*k);cv.height=Math.round(H*k);paint(cv.getContext('2d'),SCENES[S.wall]?S.wall:'moon',cv.width,cv.height)}
+
+  /* ---------- online anime scenery (Wallhaven API: SFW + anime category only) ---------- */
+  const CATS={city:['Japanese night city','anime city night'],rain:['Rainy neon streets','anime rain street neon'],sunset:['Sunset skies','anime sunset sky'],sakura:['Cherry blossoms','anime cherry blossom'],country:['Countryside','anime countryside landscape'],moon:['Moonlit mountains','anime moon mountains night'],stars:['Starry skies','anime starry sky'],cyber:['Cyberpunk cities','anime cyberpunk city'],school:['School scenery','anime school'],train:['Train stations','anime train station'],coast:['Coastal scenery','anime beach sea scenery'],dark:['Night atmosphere','anime night scenery']};
+  const NOCHAR=' -girl -boy -woman -man -1girl -2girls';
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  function setMsg(m,l){msg=m||'';loading=!!l;document.dispatchEvent(new CustomEvent('wallstatus'))}
+  async function getJSON(url){
+    const chain=[u=>u,u=>S.wproxy?S.wproxy+(S.wproxy.includes('?')?'&':'?')+'url='+encodeURIComponent(u):null,u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u),u=>'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(u)];
+    const order=[provIdx,...chain.keys()].filter((v,i,a)=>a.indexOf(v)===i);let last;
+    for(const i of order){const u=chain[i](url);if(!u)continue;
+      try{const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),9000);const r=await fetch(u,{signal:ctl.signal,cache:'no-store'});clearTimeout(t);if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();if(!j||!Array.isArray(j.data))throw new Error('bad response');provIdx=i;return j}
+      catch(e){last=e}}
+    throw last||new Error('offline')}
+  const poolKey=c=>'auralis-pool-'+c+(innerHeight>innerWidth?'-p':'-l');
+  async function pool(cat,force){const key=poolKey(cat),c=!force&&lsGet(key,null);if(c&&Date.now()-c.t<864e5&&c.items.length)return c.items;
+    const portrait=innerHeight>innerWidth,page=1+Math.floor(Math.random()*4);
+    const mk=ratio=>`https://wallhaven.cc/api/v1/search?q=${encodeURIComponent(CATS[cat][1]+NOCHAR)}&categories=010&purity=100&sorting=favorites&order=desc&atleast=1600x900${ratio?'&ratios=portrait':''}&page=${page}`;
+    let j=await getJSON(mk(portrait));if(portrait&&j.data.length<6)j=await getJSON(mk(false));
+    const items=j.data.filter(d=>d.path&&d.purity==='sfw'&&d.category==='anime').map(d=>({i:d.id,p:d.path,t:(d.thumbs&&(d.thumbs.original||d.thumbs.large))||d.path,r:d.resolution,u:d.url||('https://wallhaven.cc/w/'+d.id),c:cat}));
+    if(!items.length)throw new Error('no results');lsSet(key,{t:Date.now(),items});return items}
+  function pick(items){const seen=lsGet('auralis-seen',[]);let f=items.filter(x=>!seen.includes(x.i));if(!f.length)f=items;return f[Math.floor(Math.random()*f.length)]}
+  function markSeen(id){const s=lsGet('auralis-seen',[]).filter(x=>x!==id);s.push(id);lsSet('auralis-seen',s.slice(-80))}
+  function loadImg(url){return new Promise((ok,no)=>{const im=new Image();im.decoding='async';const t=setTimeout(()=>no(new Error('timeout')),25000);im.onload=()=>{clearTimeout(t);(im.decode?im.decode().catch(()=>{}):Promise.resolve()).then(()=>ok(url))};im.onerror=()=>{clearTimeout(t);no(new Error('image failed'))};im.src=url})}
+  function swap(url){const nx=1-front,a=L[nx],b=L[front];a.style.backgroundImage=`url("${url}")`;a.classList.add('on');b.classList.remove('on');front=nx;curUrl=url;cv.style.opacity='';document.documentElement.style.setProperty('--wp',`url("${url}")`);document.body.classList.add('haswp');lastChange=Date.now()}
+  function clearLayers(){L.forEach(l=>{l.classList.remove('on')});curUrl=null;document.documentElement.style.removeProperty('--wp');document.body.classList.remove('haswp')}
+  const urlFor=it=>S.wq==='save'?it.t:it.p;
+  function tellSW(url){try{if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.controller.postMessage({t:'wall',url})}catch(e){}}
+  async function show(it){const url=urlFor(it);await loadImg(url);swap(url);S.wcur=it;markSeen(it.i);tellSW(url);savePrefs();setMsg('')}
+  async function next(o={}){if(S.wall!=='online')return;if(loading&&!o.force)return;setMsg('Finding scenery…',true);
+    const cats=(S.wcats&&S.wcats.length?S.wcats:['city']);let err;
+    for(let n=0;n<3;n++){try{const cat=cats[Math.floor(Math.random()*cats.length)],items=await pool(cat,o.refresh&&n===0);await show(pick(items));startRot();return true}catch(e){err=e;if(!navigator.onLine)break}}
+    setMsg(navigator.onLine?'Couldn’t load a wallpaper. Using what’s saved.':'You’re offline. Using your saved wallpaper.');return false}
+  async function restore(){ // show last wallpaper (served from cache when offline), else fetch a new one
+    if(S.wcur&&S.wcur.p){try{await loadImg(urlFor(S.wcur));swap(urlFor(S.wcur));setMsg('');startRot();return}catch(e){}}
+    if(navigator.onLine)await next({force:1});else setMsg('You’re offline. Showing the built-in scene.')}
+  function startRot(){clearInterval(rotT);rotT=0;if(S.wall==='online'&&S.wrot>0)rotT=setInterval(()=>{if(!document.hidden&&navigator.onLine)next()},S.wrot*60000)}
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.wall==='online'&&S.wrot>0&&Date.now()-lastChange>S.wrot*60000&&navigator.onLine)next()});
+  addEventListener('online',()=>{if(S.wall==='online'&&!curUrl)next({force:1})});
+
+  function render(){drawBase();
+    if(S.wall==='custom'&&customUrl){clearLayers();wrap.style.backgroundImage=`url("${customUrl}")`;document.documentElement.style.setProperty('--wp',`url("${customUrl}")`);document.body.classList.add('haswp');curUrl=customUrl;clearInterval(rotT)}
+    else{wrap.style.backgroundImage='';if(S.wall==='online'){if(!curUrl)restore();startRot()}else{clearLayers();clearInterval(rotT)}}
     vars()}
-  function setCustom(blob){if(customUrl)URL.revokeObjectURL(customUrl);customUrl=blob?URL.createObjectURL(blob):null;hasBlob=!!blob;delete tc.custom}
-  return{render,vars,thumb,setCustom,NAMES,get has(){return hasBlob},get url(){return customUrl}}})();
+  function setCustom(blob){if(customUrl)URL.revokeObjectURL(customUrl);customUrl=blob?URL.createObjectURL(blob):null;hasBlob=!!blob}
+  function resize(){drawBase()}
+  return{render,resize,vars,thumb,setCustom,next,restore,startRot,CATS,SCENE_NAMES,
+    refresh:()=>{Object.keys(CATS).forEach(c=>{try{localStorage.removeItem(poolKey(c))}catch(e){}});return next({force:1,refresh:1})},
+    get has(){return hasBlob},get url(){return customUrl},get cur(){return curUrl},get busy(){return loading},get msg(){return msg}}})();

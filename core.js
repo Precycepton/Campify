@@ -13,7 +13,7 @@ const norm=s=>String(s||'').toLowerCase().replace(/\(.*?\)|\[.*?\]/g,' ').replac
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 
-const P={play:'M8 5v14l11-7z',pause:'M6 19h4V5H6v14zm8-14v14h4V5h-4z',next:'M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z',prev:'M6 6h2v12H6zm3.5 6l8.5 6V6z',
+const P={dl:'M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z',play:'M8 5v14l11-7z',pause:'M6 19h4V5H6v14zm8-14v14h4V5h-4z',next:'M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z',prev:'M6 6h2v12H6zm3.5 6l8.5 6V6z',
 shuffle:'M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z',
 repeat:'M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z',
 heart:'M16.5 3c-1.74 0-3.41.81-4.5 2.09C10.91 3.81 9.24 3 7.5 3 4.42 3 2 5.42 2 8.5c0 3.78 3.4 6.86 8.55 11.54L12 21.35l1.45-1.32C18.6 15.36 22 12.28 22 8.5 22 5.42 19.58 3 16.5 3zm-4.4 15.55l-.1.1-.1-.1C7.14 14.24 4 11.39 4 8.5 4 6.5 5.5 5 7.5 5c1.54 0 3.04.99 3.57 2.36h1.87C13.46 5.99 14.96 5 16.5 5c2 0 3.5 1.5 3.5 3.5 0 2.89-3.14 5.74-7.9 10.05z',
@@ -63,10 +63,10 @@ const dbAll=n=>rq(os(n).getAll()),dbGet=(n,k)=>rq(os(n).get(k)),dbPut=(n,v)=>rq(
 const txDone=(names,fn)=>new Promise((ok,no)=>{const t=db.transaction(names,'readwrite');fn(t);t.oncomplete=ok;t.onerror=()=>no(t.error);t.onabort=()=>no(t.error)});
 
 /* ---------- state ---------- */
-const PREF_KEYS=['vol','shuffle','repeat','speed','xf','autoplay','norm','eqOn','eq','viz','theme','ambient','anim','view','sort','wall','wblur','wdim'];
+const PREF_KEYS=['vol','shuffle','repeat','speed','xf','autoplay','norm','eqOn','eq','viz','theme','ambient','anim','view','sort','wall','wblur','wdim','wcats','wrot','wq','wcur','wproxy'];
 const S={songs:new Map(),pl:[],route:{n:'home'},q:{base:[],order:[],pos:-1,ctx:'Library'},cur:null,
   shuffle:false,repeat:0,vol:1,speed:1,xf:0,autoplay:true,norm:false,eqOn:false,eq:{preset:'Flat',g:Array(10).fill(0)},viz:false,
-  theme:'midnight',wall:'moon',wblur:2,wdim:26,ambient:true,anim:false,view:'grid',sort:'recent',query:'',sf:'all',drag:false,sleep:null,resume:null,tab:'play'};
+  theme:'midnight',wall:'online',wcats:['city','rain','sunset','sakura','moon','stars'],wrot:0,wq:'full',wcur:null,wproxy:'',wblur:2,wdim:30,ambient:true,anim:false,view:'grid',sort:'recent',query:'',sf:'all',drag:false,sleep:null,resume:null,tab:'play'};
 const SONG_DEFAULTS={plays:0,last:0,listen:0,genre:'',year:'',track:0,lyrics:'',albumArtist:'',album:'',fav:false};
 const covers=new Map();
 const coverUrl=s=>{if(!s||!s.cover)return null;let u=covers.get(s.id);if(!u){u=URL.createObjectURL(s.cover);covers.set(s.id,u)}return u};

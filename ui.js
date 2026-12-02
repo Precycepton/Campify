@@ -60,26 +60,29 @@ const albumCard=a=>card('album/'+enc(a.key),collCover(a.ids),a.name,`${a.artist}
 const artistCard=a=>card('artist/'+enc(a.name),collCover(a.ids,`<div class="th" style="--h:${hue(a.name)}"><span>${esc(a.name[0].toUpperCase())}</span></div>`),a.name,`${a.ids.length} song${a.ids.length===1?'':'s'}`,'rd');
 const songCard=(s)=>`<button class="card" data-song="${s.id}"><div class="cv">${thumb(s)}</div><div class="t">${esc(s.title)}</div><div class="a">${esc(s.artist)}</div></button>`;
 const shelf=(title,html,more)=>html?`<section><div class="sech"><h2>${title}</h2>${more?`<button data-go="${more}">Show all</button>`:''}</div><div class="hs">${html}</div></section>`:'';
-function mobTop(){return `<div class="mobtop top" style="margin-bottom:8px"><div class="logo" style="padding:0"><img src="icon-192.png" alt=""><span class="gt">Auralis</span></div><div style="display:flex"><button class="ib" data-go="stats" aria-label="Stats">${ic('chart')}</button><button class="ib" data-go="settings" aria-label="Settings">${ic('settings')}</button></div></div>`}
+function mobTop(){return `<div class="mobtop top" style="margin-bottom:8px"><div class="logo" style="padding:0"><img src="icon-192.png" alt=""><span class="gt">Auralis</span></div><div style="display:flex"><button class="ib prof" data-go="stats" aria-label="Profile and stats"><span>A</span></button><button class="ib" data-go="settings" aria-label="Settings">${ic('settings')}</button></div></div>`}
 const emptyState=()=>`<div class="empty"><div class="big">${ic('music')}</div><h2>Add your music</h2><p>Pick MP3 files from your device. They're saved inside Auralis and ready to play. Titles, artists, album art and lyrics are read from the files.</p><button class="btn" data-c="import">${ic('plus')}Choose MP3 files</button></div>`;
 
 /* ---------- views ---------- */
 function vHome(){const all=[...S.songs.values()],h=new Date().getHours(),g=h<5?'Still up?':h<12?'Good morning':h<18?'Good afternoon':'Good evening';
   let o=mobTop()+`<div class="top"><h1 class="gt">${g}</h1></div>`;if(!all.length)return o+emptyState();
-  const mx=mixes(),played=sorted(all.filter(s=>s.last),'last').slice(0,14),topS=sorted(all.filter(s=>s.plays>0),'plays').slice(0,14),L=lib();
+  const mx=mixes(),imp=sorted(all,'recent').slice(0,14),played=sorted(all.filter(s=>s.last),'last').slice(0,14),topS=sorted(all.filter(s=>s.plays>0),'plays').slice(0,14),L=lib();
   o+=`<div class="quick"><button class="tile" data-go="c/fav"><div class="cv"><div class="th favth">${ic('heartf')}</div></div><span>Liked Songs</span></button>
     <button class="tile" data-c="shuffleall"><div class="cv"><div class="th cyan">${ic('shuffle')}</div></div><span>Shuffle all</span></button>
     ${S.pl.slice(0,4).map(p=>`<button class="tile" data-go="pl/${p.id}"><div class="cv">${plCv(p)}</div><span>${esc(p.name)}</span></button>`).join('')}</div>`;
-  o+=shelf('Jump back in',played.map(songCard).join(''),'c/recent');
   o+=shelf('Made for you',[...mx.map(vCard),all.some(s=>!s.plays)?vCard(vcoll('discover')):'',topS.length>=3?vCard(vcoll('top')):''].join(''));
-  o+=shelf('Recently added',sorted(all,'recent').slice(0,14).map(songCard).join(''),'c/new');
+  o+=shelf('Recently played',played.map(songCard).join(''),'c/recent');
+  o+=shelf('Recently added',imp.map(songCard).join(''),'c/new');
+  const rec=shuf(all.filter(s=>!s.plays)).slice(0,14);
+  o+=shelf('Recommended',(rec.length?rec:shuf(all).slice(0,14)).map(songCard).join(''),'c/discover');
   o+=shelf('Most played',topS.map(songCard).join(''),'c/top');
   const topAr=[...L.artists.values()].map(a=>({...a,pl:a.ids.reduce((x,i)=>x+S.songs.get(i).plays,0)})).sort((a,b)=>b.pl-a.pl||b.ids.length-a.ids.length).slice(0,12);
   o+=shelf('Your artists',topAr.map(artistCard).join(''),'library/artists');
-  o+=shelf('Albums',[...L.albums.values()].slice(0,14).map(albumCard).join(''),'library/albums');
   o+=shelf('Your playlists',S.pl.map(plCard).join(''),'library/playlists');
+  o+=shelf('Recently imported',imp.slice(0,10).map(songCard).join(''),'library/imported');
+  o+=shelf('Discover',[...L.albums.values()].slice(0,14).map(albumCard).join(''),'library/albums');
   return o}
-function vLibrary(tab){const tabs=[['playlists','Playlists'],['albums','Albums'],['artists','Artists'],['songs','Songs'],['liked','Liked']],L=lib(),all=[...S.songs.values()];
+function vLibrary(tab){const tabs=[['playlists','Playlists'],['albums','Albums'],['artists','Artists'],['songs','Songs'],['liked','Liked'],['imported','Imported'],['downloaded','Downloaded']],L=lib(),all=[...S.songs.values()];
   let o=mobTop()+`<div class="top"><h1 class="gt">Your Library</h1><div class="acts"><button class="ib" data-c="viewtog" aria-label="Toggle view">${ic(S.view==='grid'?'list':'grid')}</button><button class="btn sm dsk-only" data-c="newpl">${ic('plus')}New playlist</button></div></div>
   <div class="chips">${tabs.map(([k,l])=>`<button class="chip${tab===k?' on':''}" data-go="library/${k}">${l}</button>`).join('')}</div>`;
   if(!all.length&&tab!=='playlists')return o+emptyState();
@@ -89,6 +92,8 @@ function vLibrary(tab){const tabs=[['playlists','Playlists'],['albums','Albums']
     if(!S.pl.length)o+=`<p class="hint">Create a playlist to organize your music.</p>`}
   else if(tab==='albums'){const a=[...L.albums.values()].sort((x,y)=>x.name.localeCompare(y.name));o+=a.length?lst(a,[albumCard,x=>lrow('album/'+enc(x.key),collCover(x.ids),x.name,x.artist)]):`<p class="hint">No albums yet. Album tags are read from your MP3 files.</p>`}
   else if(tab==='artists'){const a=[...L.artists.values()].sort((x,y)=>x.name.localeCompare(y.name));o+=lst(a,[artistCard,x=>lrow('artist/'+enc(x.name),collCover(x.ids,`<div class="th" style="--h:${hue(x.name)}"><span>${esc(x.name[0].toUpperCase())}</span></div>`),x.name,`${x.ids.length} songs`,true)])}
+  else if(tab==='imported'){const ids=sorted(all,'recent').map(s=>s.id);o+=songRows(ids,{ctx:'Imported music',num:true})}
+  else if(tab==='downloaded'){const ids=sorted(all.filter(s=>s.dl),'recent').map(s=>s.id);o+=ids.length?songRows(ids,{ctx:'Downloaded music',num:true}):`<p class="hint">Songs you save with the download button on the player show up here.</p>`}
   else if(tab==='liked'){const ids=favIds();o+=ids.length?songRows(ids,{ctx:'Liked Songs',num:true,pl:'fav'}):`<p class="hint">Tap the heart on any song to like it.</p>`}
   else{o+=`<div class="acts" style="margin-bottom:10px"><select id="sort" aria-label="Sort"><option value="recent">Recently added</option><option value="title">Title</option><option value="artist">Artist</option><option value="plays">Most played</option></select><span class="a">${all.length} songs</span></div>`+songRows(sorted(all,S.sort).map(s=>s.id),{ctx:'Library',num:true})}
   return o}
@@ -142,7 +147,13 @@ function vSettings(){const sl=S.sleep?(S.sleep.eot?'End of song':Math.max(1,Math
    <div class="sr col"><div class="chips" style="margin:0;flex-wrap:wrap">${Object.keys(EQP).map(k=>`<button class="chip${S.eq.preset===k?' on':''}" data-eqp="${k}">${k}</button>`).join('')}</div>
    <div class="eqw">${EQF.map((f,i)=>`<label><span>${S.eq.g[i]>0?'+':''}${S.eq.g[i]}</span><input type="range" min="-12" max="12" step="1" value="${S.eq.g[i]}" data-eqb="${i}" style="--p:100%" aria-label="${f} Hz"><span>${f>=1000?f/1000+'k':f}</span></label>`).join('')}</div></div></div>
   <h2>Appearance</h2><div class="set">
-   <div class="sr col"><div>Wallpaper<small>Shows through the glass everywhere in the app.</small></div><div class="walls">${Object.entries(Wall.NAMES).map(([k,l])=>`<button class="wp${S.wall===k?' on':''}" data-wall="${k}"><img src="${Wall.thumb(k)}" alt=""><span>${l}</span></button>`).join('')}${Wall.has?`<button class="wp${S.wall==='custom'?' on':''}" data-wall="custom"><img src="${Wall.url}" alt=""><span>Your photo</span></button>`:''}<button class="wp add" data-c="wallpick"><div style="text-align:center">${ic('image')}<div>Choose photo</div></div></button></div></div>
+   <div class="sr col"><div>Wallpaper<small>Real anime scenery from Wallhaven (safe-for-work only), cached for offline.</small></div>
+    <div class="walls"><button class="wp${S.wall==='online'?' on':''}" data-wall="online"><img src="${Wall.cur&&S.wall==='online'?Wall.cur:Wall.thumb('moon')}" alt=""><span>Anime scenery</span></button>${Object.entries(Wall.SCENE_NAMES).map(([k,l])=>`<button class="wp${S.wall===k?' on':''}" data-wall="${k}"><img src="${Wall.thumb(k)}" alt=""><span>${l}</span></button>`).join('')}${Wall.has?`<button class="wp${S.wall==='custom'?' on':''}" data-wall="custom"><img src="${Wall.url}" alt=""><span>Your photo</span></button>`:''}<button class="wp add" data-c="wallpick"><div style="text-align:center">${ic('image')}<div>Upload photo</div></div></button></div>
+    <div class="wstat" id="wstat">${esc(Wall.msg)}</div>
+    <div class="chips2">${Object.entries(Wall.CATS).map(([k,v])=>`<button class="${S.wcats.includes(k)?'on':''}" data-wcat="${k}">${v[0]}</button>`).join('')}</div>
+    <div class="chips2"><button data-c="wallnext">${Wall.busy?'Loading…':'Randomize'}</button><button data-c="wallrefresh">Refresh online images</button></div></div>
+   <div class="sr col"><div>Auto-rotate<small>Change the wallpaper automatically while the app is open.</small></div><div class="chips2">${[[0,'Off'],[15,'15 min'],[60,'1 hour'],[360,'6 hours'],[1440,'Daily']].map(([m,l])=>`<button class="${S.wrot===m?'on':''}" data-wrot="${m}">${l}</button>`).join('')}</div></div>
+   <div class="sr"><div>Save data<small>Load smaller wallpaper images on mobile connections.</small></div>${sw('wqs',S.wq==='save')}</div>
    <div class="sr col"><div style="display:flex;justify-content:space-between"><div>Darkness<small>Dims the wallpaper for readability.</small></div><b id="wdv">${S.wdim}%</b></div><input type="range" min="15" max="85" step="1" value="${S.wdim}" data-rng="wdim" style="--p:${(S.wdim-15)/70*100}%"></div>
    <div class="sr col"><div style="display:flex;justify-content:space-between"><div>Wallpaper blur<small>Soft focus behind the glass.</small></div><b id="wbv">${S.wblur}px</b></div><input type="range" min="0" max="16" step="1" value="${S.wblur}" data-rng="wblur" style="--p:${S.wblur/16*100}%"></div>
    <div class="sr"><div>Album art background<small>Uses the cover as a blurred backdrop on the expanded player.</small></div>${sw('ambient',S.ambient)}</div>
@@ -185,6 +196,7 @@ function ui(){const s=S.songs.get(S.cur),pl=!D().paused&&hasSrc(D());
   if(s){$$('.u-title').forEach(e=>e.textContent=s.title);$$('.u-artist').forEach(e=>e.textContent=s.artist);
     $$('.u-thumb').forEach(e=>{if(e.dataset.sid!==s.id){e.dataset.sid=s.id;e.innerHTML=thumb(s)}});
     $$('.u-fav').forEach(b=>{b.innerHTML=ic(s.fav?'heartf':'heart');b.classList.toggle('on',!!s.fav)});
+    $$('.u-src').forEach(e=>e.textContent='On this device \u00b7 MP3'+(s.dl?' \u00b7 downloaded':''));
     const au=coverUrl(s);$('#np').style.setProperty('--art',au?`url(${au})`:'none')}
   $$('[data-c=play]').forEach(b=>b.innerHTML=ic(pl?'pause':'play'));
   $$('.u-shuffle').forEach(b=>b.classList.toggle('on',S.shuffle));
@@ -320,7 +332,7 @@ async function exportPlaylists(){const ks=id=>S.songs.get(id),out={v:1,app:'Aura
 /* ---------- events ---------- */
 function listIds(el){return $$('.row',el.closest('.list')).map(r=>r.dataset.id)}
 let deferredInstall=null;
-document.addEventListener('click',e=>{
+document.addEventListener('click',async e=>{
   const act=e.target.closest('[data-act]');
   if(act){const r=act.closest('.row');if(r){e.stopPropagation();if(act.dataset.act==='fav')toggleFav(r.dataset.id);else songMenu(r.dataset.id,r.closest('.list').dataset.pl||'')}return}
   const qrm=e.target.closest('[data-qrm]');if(qrm){removeFromQueue(+qrm.dataset.qrm);return}
@@ -331,6 +343,8 @@ document.addEventListener('click',e=>{
   const tg=e.target.closest('[data-tog]');if(tg){toggleSet(tg);return}
   const eqp=e.target.closest('[data-eqp]');if(eqp){S.eq={preset:eqp.dataset.eqp,g:[...EQP[eqp.dataset.eqp]]};if(!S.eqOn){S.eqOn=true}useGraph();savePrefs();render();return}
   const wp=e.target.closest('[data-wall]');if(wp){S.wall=wp.dataset.wall;Wall.render();savePrefs();$$('[data-wall]').forEach(b=>b.classList.toggle('on',b===wp));return}
+  const wc=e.target.closest('[data-wcat]');if(wc){const k=wc.dataset.wcat,i=S.wcats.indexOf(k);if(i>=0){if(S.wcats.length>1)S.wcats.splice(i,1)}else S.wcats.push(k);wc.classList.toggle('on',S.wcats.includes(k));savePrefs();return}
+  const wr=e.target.closest('[data-wrot]');if(wr){S.wrot=+wr.dataset.wrot;$$('[data-wrot]').forEach(b=>b.classList.toggle('on',b===wr));Wall.startRot();savePrefs();return}
   const sf=e.target.closest('[data-sf]');if(sf){S.sf=sf.dataset.sf;$('#results').innerHTML=results();return}
   const rs=e.target.closest('[data-rs]');if(rs){S.query=rs.dataset.rs;$('#q').value=S.query;$('#results').innerHTML=results();return}
   const g=e.target.closest('[data-go]');if(g){if(g.closest('.row,.card,.li,.gtile')&&S.route.n==='search'&&S.query.trim())addRecent(S.query.trim());go(g.dataset.go);return}
@@ -338,7 +352,7 @@ document.addEventListener('click',e=>{
   const r=e.target.closest('.row');if(r){const l=r.closest('.list');if(S.route.n==='search'&&S.query.trim())addRecent(S.query.trim());startQueue(listIds(r),r.dataset.id,l.dataset.ctx)}
 });
 function addRecent(q){const a=lsGet('auralis-rs',[]).filter(x=>x!==q);a.unshift(q);lsSet('auralis-rs',a.slice(0,8))}
-function toggleSet(el){const k=el.dataset.tog;S[k]=!S[k];el.classList.toggle('on',S[k]);el.setAttribute('aria-checked',S[k]);
+function toggleSet(el){const k=el.dataset.tog;if(k==='wqs'){S.wq=S.wq==='save'?'full':'save';el.classList.toggle('on',S.wq==='save');savePrefs();return}S[k]=!S[k];el.classList.toggle('on',S[k]);el.setAttribute('aria-checked',S[k]);
   if(k==='eqOn'||k==='norm'||k==='viz'){useGraph();if(k==='viz'){ui();vizLoop()}}
   if(k==='ambient')applyTheme();
   if(k==='anim')applyTheme();
@@ -358,6 +372,9 @@ async function ctl(c,el){
     case'eq':leaveNP();go('settings');setTimeout(()=>{const e=$('#eqh');e&&e.scrollIntoView({behavior:'smooth'})},120);break;
     case'speed':optSheet('Playback speed',[0.5,0.75,1,1.25,1.5,1.75,2].map(v=>[v,v===1?'Normal (1×)':v+'×']),S.speed,v=>{setSpeed(+v);if(S.route.n==='settings')render()});break;
     case'sleep':optSheet('Sleep timer',[['0','Off'],['15','15 minutes'],['30','30 minutes'],['45','45 minutes'],['60','1 hour'],['90','1.5 hours'],['eot','End of this song']],S.sleep?(S.sleep.eot?'eot':''):'0',v=>{setSleep(v==='eot'?'eot':+v);if(S.route.n==='settings')render()});break;
+    case'dl':{const s=S.songs.get(S.cur);if(!s)break;const r=await dbGet('blobs',s.id);if(!r||!r.blob){toast('File not found');break}const a=document.createElement('a'),u=URL.createObjectURL(r.blob);a.href=u;a.download=(s.artist?s.artist+' - ':'')+s.title+'.mp3';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4e3);if(!s.dl){s.dl=true;await dbPut('songs',s)}toast('Saved to your downloads');break}
+    case'wallnext':S.wall='online';Wall.render();Wall.next({force:1});break;
+    case'wallrefresh':S.wall='online';Wall.refresh();break;
     case'wallpick':$('#wallf').click();break;
     case'import':$('#file').click();break;case'importcsv':$('#csv').click();break;case'exportpl':exportPlaylists();break;
     case'install':if(deferredInstall){deferredInstall.prompt();deferredInstall=null;render()}break;
@@ -390,6 +407,7 @@ document.addEventListener('pointerdown',e=>{if(e.target.classList&&e.target.clas
 document.addEventListener('pointerup',()=>{S.drag=false});
 $('#file').addEventListener('change',e=>{const f=e.target.files;if(f&&f.length)importFiles(f);e.target.value=''});
 $('#csv').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)importPlaylistFile(f)});
+document.addEventListener('wallstatus',()=>{const e=$('#wstat');if(e)e.textContent=Wall.msg;const b=$('[data-c=wallnext]');if(b)b.textContent=Wall.busy?'Loading…':'Randomize'});
 $('#wallf').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const b=await shrinkImage(f,1920);await dbPut('meta',{k:'wallpaper',blob:b});Wall.setCustom(b);S.wall='custom';Wall.render();savePrefs();if(S.route.n==='settings')render();toast('Wallpaper updated')});
 $('#lyr').addEventListener('click',e=>{const p=e.target.closest('p[data-t]');if(p){D().currentTime=+p.dataset.t}});
 document.addEventListener('keydown',e=>{const tag=(e.target.tagName||'').toLowerCase();if((tag==='input'&&e.target.type!=='range')||tag==='textarea'||e.ctrlKey||e.metaKey)return;
@@ -421,7 +439,7 @@ setInterval(()=>{if(S.sleep&&!S.sleep.eot)ui()},30000);
     if(pref){PREF_KEYS.forEach(k=>{if(pref[k]!==undefined)S[k]=pref[k]});if(!S.eq||!Array.isArray(S.eq.g))S.eq={preset:'Flat',g:Array(10).fill(0)};
       const q=pref.q;if(q&&q.order&&q.order.length&&q.order.every(i=>S.songs.has(i))&&(q.base||[]).every(i=>S.songs.has(i))){S.q=q;S.cur=q.order[q.pos]||null;if(S.cur)S.resume={id:S.cur,t:pref.t||0};else S.q.pos=-1}}
   }catch(e){toast('Storage unavailable in this browser mode')}
-  if(S.wall==='custom'&&!Wall.has)S.wall='moon';if(!['moon','mountains','city','clouds','custom'].includes(S.wall))S.wall='moon';
+  if(S.wall==='custom'&&!Wall.has)S.wall='online';if(!['online','moon','mountains','city','clouds','custom'].includes(S.wall))S.wall='online';if(!Array.isArray(S.wcats)||!S.wcats.length)S.wcats=['city'];
   applyVol(D());decks.forEach(prepDeck);FX.size();Wall.render();applyTheme();
   route();ui();if(S.cur){const s=S.songs.get(S.cur);updateMeta(s);applyAmbient(s)}
   if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});

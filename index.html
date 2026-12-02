@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="bg"><div id="wall"><canvas id="wallc"></canvas></div><div id="dim"></div><canvas id="stars"></canvas></div>
+<div id="bg"><div id="wall"><canvas id="wallc"></canvas><div class="wl" id="wl1"></div><div class="wl" id="wl2"></div></div><div id="dim"></div><canvas id="stars"></canvas></div>
 <div id="app">
   <aside id="side">
     <div class="logo"><img src="icon-192.png" alt=""><span class="gt">Auralis</span></div>
@@ -38,8 +38,10 @@
         <div class="npc"><div class="cv u-thumb"></div><canvas id="viz" width="400" height="64"></canvas></div>
         <div class="npt">
           <div class="meta"><div class="t u-title"></div><div class="a lnk u-artist" data-c="toartist"></div></div>
+          <button class="ib" data-c="dl" data-ic="dl" aria-label="Download to device" title="Download MP3"></button>
           <button class="ib fav u-fav" data-c="fav" aria-label="Like"></button>
         </div>
+        <div class="srcb"><span class="dot"></span><span class="u-src">On this device</span></div>
         <div>
           <input class="seek" type="range" min="0" max="1000" value="0" aria-label="Seek">
           <div class="seekrow" style="justify-content:space-between;margin-top:2px"><span class="tcur" style="text-align:left">0:00</span><span class="ttot" style="text-align:right">0:00</span></div>
