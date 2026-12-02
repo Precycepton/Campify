@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en" data-theme="galaxy">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Auralis</title>
-<meta name="theme-color" content="#05040d">
+<meta name="theme-color" content="#02050b">
 <meta name="description" content="Your music, your way. Ad-free personal music player.">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="bg"><div id="amb"></div><canvas id="stars"></canvas></div>
+<div id="bg"><div id="wall"><canvas id="wallc"></canvas></div><div id="dim"></div><canvas id="stars"></canvas></div>
 <div id="app">
   <aside id="side">
     <div class="logo"><img src="icon-192.png" alt=""><span class="gt">Auralis</span></div>
@@ -27,6 +27,7 @@
   <main id="main"></main>
 
   <section id="np" aria-label="Now playing">
+    <div class="artbg"></div>
     <div class="in">
       <div class="nph">
         <button class="ib" data-c="close" data-ic="down" aria-label="Close"></button>
@@ -101,9 +102,11 @@
 <input type="file" id="file" accept=".mp3,audio/mpeg" multiple hidden>
 <input type="file" id="csv" accept=".csv,.json,text/csv,application/json" hidden>
 <input type="file" id="img" accept="image/*" hidden>
+<input type="file" id="wallf" accept="image/*" hidden>
 <input type="file" id="lrc" accept=".lrc,.txt,text/plain" hidden>
 
 <script src="core.js"></script>
+<script src="wall.js"></script>
 <script src="engine.js"></script>
 <script src="ui.js"></script>
 </body>

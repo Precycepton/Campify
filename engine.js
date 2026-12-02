@@ -146,7 +146,7 @@ function vizLoop(){cancelAnimationFrame(vizRaf);vizRaf=0;
   const cv=$('#viz'),cx=cv.getContext('2d'),bins=new Uint8Array(G.an.frequencyBinCount);let last=0;
   const draw=t=>{vizRaf=requestAnimationFrame(draw);if(t-last<40)return;last=t;if(D().paused||document.hidden||!npVisible()){cancelAnimationFrame(vizRaf);vizRaf=0;return}
     G.an.getByteFrequencyData(bins);const W=cv.width,H=cv.height,n=32,bw=W/n;cx.clearRect(0,0,W,H);
-    const cs=getComputedStyle(document.documentElement),g=cx.createLinearGradient(0,H,0,0);g.addColorStop(0,cs.getPropertyValue('--a1').trim()||'#8b5cff');g.addColorStop(1,cs.getPropertyValue('--a3').trim()||'#33e1ff');cx.fillStyle=g;
+    const cs=getComputedStyle(document.documentElement),g=cx.createLinearGradient(0,H,0,0);g.addColorStop(0,cs.getPropertyValue('--a1').trim()||'#6fb9ee');g.addColorStop(1,cs.getPropertyValue('--a3').trim()||'#9bd8ff');cx.fillStyle=g;
     for(let i=0;i<n;i++){const v=bins[Math.floor(i*i/n*(bins.length*.8)/n)+1]/255,h=Math.max(3,v*H);cx.beginPath();cx.roundRect?cx.roundRect(i*bw+2,H-h,bw-4,h,3):cx.rect(i*bw+2,H-h,bw-4,h);cx.fill()}};
   vizRaf=requestAnimationFrame(draw)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)vizLoop()});
@@ -162,14 +162,13 @@ async function songTint(s){if(tints.has(s.id))return tints.get(s.id);
       const w=sat*(1-Math.abs(2*l-1))+.01;X+=Math.cos(h*Math.PI/180)*w;Y+=Math.sin(h*Math.PI/180)*w;W+=w;SS+=sat*w}
     if(W>.2){let h=Math.atan2(Y,X)*180/Math.PI;if(h<0)h+=360;r={h:Math.round(h),s:Math.max(40,Math.min(88,Math.round(SS/W*100)))}}}catch(e){}}
   tints.set(s.id,r);return r}
-async function applyAmbient(s){if(!S.ambient||!s)return;const t=await songTint(s);if(S.cur!==s.id)return;const r=document.documentElement.style;r.setProperty('--amb-h',t.h);r.setProperty('--amb-s',t.s)}
-function applyTheme(){document.documentElement.dataset.theme=S.theme;document.body.classList.toggle('noamb',!S.ambient);document.body.classList.toggle('anim',S.anim);
-  const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()||'#05040d';
-  FX.draw();FX.run()}
+async function applyAmbient(s){if(!s)return;const t=await songTint(s);if(S.cur!==s.id)return;const r=document.documentElement.style;r.setProperty('--amb-h',t.h);r.setProperty('--amb-s',Math.round(t.s*.55))}
+function applyTheme(){document.body.classList.toggle('noart',!S.ambient);document.body.classList.toggle('anim',S.anim);
+  const m=document.querySelector('meta[name=theme-color]');if(m)m.content='#02050b';FX.run()}
 const FX=(()=>{const cv=$('#stars'),cx=cv.getContext('2d');let W=0,H=0,stars=[],shoot=null,raf=0,last=0;
   function size(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0);
-    const r=mulberry(42);stars=Array.from({length:Math.round(W*H/8500)},()=>({x:r()*W,y:r()*H,r:r()*1.25+.25,p:r()*6.28,s:r()*1.4+.4,c:r()<.2}));draw(0,false)}
-  function draw(t,anim){cx.clearRect(0,0,W,H);const cs=getComputedStyle(document.documentElement),tint=cs.getPropertyValue('--a3').trim()||'#33e1ff';
+    const r=mulberry(42);stars=Array.from({length:Math.round(W*H/9000)},()=>({x:r()*W,y:r()*H,r:r()*1.2+.25,p:r()*6.28,s:r()*1.4+.4,c:r()<.2}))}
+  function draw(t,anim){cx.clearRect(0,0,W,H);if(!anim)return;const tint='#bfe0ff';
     for(const s of stars){const a=anim?.3+.7*(.5+.5*Math.sin(t/1000*s.s+s.p)):.7;cx.globalAlpha=a;cx.fillStyle=s.c?tint:'#fff';cx.beginPath();cx.arc(s.x,s.y,s.r,0,6.283);cx.fill()}cx.globalAlpha=1;
     if(anim){if(!shoot&&Math.random()<.004)shoot={x:W*(.3+Math.random()*.7),y:Math.random()*H*.4,l:1};
       if(shoot){const k=shoot,g=cx.createLinearGradient(k.x,k.y,k.x+70,k.y-35);g.addColorStop(0,`rgba(255,255,255,${k.l})`);g.addColorStop(1,'rgba(255,255,255,0)');cx.strokeStyle=g;cx.lineWidth=1.6;cx.beginPath();cx.moveTo(k.x,k.y);cx.lineTo(k.x+70,k.y-35);cx.stroke();k.x-=11;k.y+=5.5;k.l-=.025;if(k.l<=0)shoot=null}}}
@@ -177,4 +176,4 @@ const FX=(()=>{const cv=$('#stars'),cx=cv.getContext('2d');let W=0,H=0,stars=[],
   function run(){cancelAnimationFrame(raf);raf=0;if(S.anim&&!document.hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches)raf=requestAnimationFrame(loop);else draw(0,false)}
   return{size,run,draw:()=>draw(0,false),get w(){return W},get h(){return H}}})();
 document.addEventListener('visibilitychange',()=>FX.run());
-addEventListener('resize',()=>{if(innerWidth!==FX.w||Math.abs(innerHeight-FX.h)>160){FX.size();FX.run()}});
+let rsT=0;addEventListener('resize',()=>{if(innerWidth!==FX.w||Math.abs(innerHeight-FX.h)>160){FX.size();FX.run();clearTimeout(rsT);rsT=setTimeout(()=>Wall.render(),250)}});

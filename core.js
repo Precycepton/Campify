@@ -63,10 +63,10 @@ const dbAll=n=>rq(os(n).getAll()),dbGet=(n,k)=>rq(os(n).get(k)),dbPut=(n,v)=>rq(
 const txDone=(names,fn)=>new Promise((ok,no)=>{const t=db.transaction(names,'readwrite');fn(t);t.oncomplete=ok;t.onerror=()=>no(t.error);t.onabort=()=>no(t.error)});
 
 /* ---------- state ---------- */
-const PREF_KEYS=['vol','shuffle','repeat','speed','xf','autoplay','norm','eqOn','eq','viz','theme','ambient','anim','view','sort'];
+const PREF_KEYS=['vol','shuffle','repeat','speed','xf','autoplay','norm','eqOn','eq','viz','theme','ambient','anim','view','sort','wall','wblur','wdim'];
 const S={songs:new Map(),pl:[],route:{n:'home'},q:{base:[],order:[],pos:-1,ctx:'Library'},cur:null,
   shuffle:false,repeat:0,vol:1,speed:1,xf:0,autoplay:true,norm:false,eqOn:false,eq:{preset:'Flat',g:Array(10).fill(0)},viz:false,
-  theme:'galaxy',ambient:true,anim:false,view:'grid',sort:'recent',query:'',sf:'all',drag:false,sleep:null,resume:null,tab:'play'};
+  theme:'midnight',wall:'moon',wblur:2,wdim:26,ambient:true,anim:false,view:'grid',sort:'recent',query:'',sf:'all',drag:false,sleep:null,resume:null,tab:'play'};
 const SONG_DEFAULTS={plays:0,last:0,listen:0,genre:'',year:'',track:0,lyrics:'',albumArtist:'',album:'',fav:false};
 const covers=new Map();
 const coverUrl=s=>{if(!s||!s.cover)return null;let u=covers.get(s.id);if(!u){u=URL.createObjectURL(s.cover);covers.set(s.id,u)}return u};

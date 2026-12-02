@@ -129,7 +129,6 @@ function vStats(){const all=[...S.songs.values()];if(!all.length)return mobTop()
   return mobTop()+`<div class="top"><h1 class="gt">Your Stats</h1></div><div class="stats"><div class="stat"><b>${plays}</b><span>Total plays</span></div><div class="stat"><b>${fmtLong(secs)}</b><span>Time listened</span></div><div class="stat"><b>${all.length}</b><span>Songs</span></div><div class="stat"><b>${fmtLong(all.reduce((a,s)=>a+s.dur,0))}</b><span>Library length</span></div></div>`+
   (topS.length?`<section><h2>Top songs</h2>${songRows(topS.map(s=>s.id),{ctx:'Top songs',num:true})}</section><div class="row2" style="gap:24px;align-items:start"><section><h2>Top artists</h2>${ar.map(x=>bar(x.a.name,x.n,ar[0].n)).join('')}</section><section><h2>Top genres</h2>${gn.length?gn.map(x=>bar(x.g.name,x.n,gn[0].n)).join(''):'<p class="hint">Genres come from your MP3 tags.</p>'}</section></div>`:`<p class="hint">Play some music and your stats will show up here. A song counts after 30 seconds.</p>`)}
 const sw=(k,on)=>`<button class="sw${on?' on':''}" role="switch" aria-checked="${!!on}" data-tog="${k}"><i></i></button>`;
-const THEMES={galaxy:'linear-gradient(135deg,#8b5cff,#ff4fd8)',aurora:'linear-gradient(135deg,#14c79a,#2d7ff9)',sunset:'linear-gradient(135deg,#ff7a3d,#ff3d8b)',ocean:'linear-gradient(135deg,#2d6bff,#00c2ff)',crimson:'linear-gradient(135deg,#ff2d55,#ff6a3d)',mono:'linear-gradient(135deg,#eee,#777)'};
 function vSettings(){const sl=S.sleep?(S.sleep.eot?'End of song':Math.max(1,Math.round((S.sleep.end-Date.now())/60000))+' min left'):'Off';
   return mobTop()+`<div class="top"><h1 class="gt">Settings</h1></div>
   <h2>Playback</h2><div class="set">
@@ -143,8 +142,10 @@ function vSettings(){const sl=S.sleep?(S.sleep.eot?'End of song':Math.max(1,Math
    <div class="sr col"><div class="chips" style="margin:0;flex-wrap:wrap">${Object.keys(EQP).map(k=>`<button class="chip${S.eq.preset===k?' on':''}" data-eqp="${k}">${k}</button>`).join('')}</div>
    <div class="eqw">${EQF.map((f,i)=>`<label><span>${S.eq.g[i]>0?'+':''}${S.eq.g[i]}</span><input type="range" min="-12" max="12" step="1" value="${S.eq.g[i]}" data-eqb="${i}" style="--p:100%" aria-label="${f} Hz"><span>${f>=1000?f/1000+'k':f}</span></label>`).join('')}</div></div></div>
   <h2>Appearance</h2><div class="set">
-   <div class="sr col"><div>Theme</div><div class="themes">${Object.entries(THEMES).map(([k,g])=>`<button class="th-sw${S.theme===k?' on':''}" style="background:${g}" data-theme="${k}" aria-label="${k}"></button>`).join('')}</div></div>
-   <div class="sr"><div>Album color glow<small>Tints the background with the colors of the current cover.</small></div>${sw('ambient',S.ambient)}</div>
+   <div class="sr col"><div>Wallpaper<small>Shows through the glass everywhere in the app.</small></div><div class="walls">${Object.entries(Wall.NAMES).map(([k,l])=>`<button class="wp${S.wall===k?' on':''}" data-wall="${k}"><img src="${Wall.thumb(k)}" alt=""><span>${l}</span></button>`).join('')}${Wall.has?`<button class="wp${S.wall==='custom'?' on':''}" data-wall="custom"><img src="${Wall.url}" alt=""><span>Your photo</span></button>`:''}<button class="wp add" data-c="wallpick"><div style="text-align:center">${ic('image')}<div>Choose photo</div></div></button></div></div>
+   <div class="sr col"><div style="display:flex;justify-content:space-between"><div>Darkness<small>Dims the wallpaper for readability.</small></div><b id="wdv">${S.wdim}%</b></div><input type="range" min="15" max="85" step="1" value="${S.wdim}" data-rng="wdim" style="--p:${(S.wdim-15)/70*100}%"></div>
+   <div class="sr col"><div style="display:flex;justify-content:space-between"><div>Wallpaper blur<small>Soft focus behind the glass.</small></div><b id="wbv">${S.wblur}px</b></div><input type="range" min="0" max="16" step="1" value="${S.wblur}" data-rng="wblur" style="--p:${S.wblur/16*100}%"></div>
+   <div class="sr"><div>Album art background<small>Uses the cover as a blurred backdrop on the expanded player.</small></div>${sw('ambient',S.ambient)}</div>
    <div class="sr"><div>Animated visuals<small>Twinkling stars and a spinning disc. Pauses when the screen is off.</small></div>${sw('anim',S.anim)}</div>
    <div class="sr"><div>Visualizer<small>Live spectrum on the Now Playing screen.</small></div>${sw('viz',S.viz)}</div></div>
   <h2>Library &amp; data</h2><div class="set">
@@ -183,7 +184,8 @@ function ui(){const s=S.songs.get(S.cur),pl=!D().paused&&hasSrc(D());
   document.body.classList.toggle('has-song',!!s);document.body.classList.toggle('is-playing',pl);document.body.classList.toggle('vizon',S.viz);
   if(s){$$('.u-title').forEach(e=>e.textContent=s.title);$$('.u-artist').forEach(e=>e.textContent=s.artist);
     $$('.u-thumb').forEach(e=>{if(e.dataset.sid!==s.id){e.dataset.sid=s.id;e.innerHTML=thumb(s)}});
-    $$('.u-fav').forEach(b=>{b.innerHTML=ic(s.fav?'heartf':'heart');b.classList.toggle('on',!!s.fav)})}
+    $$('.u-fav').forEach(b=>{b.innerHTML=ic(s.fav?'heartf':'heart');b.classList.toggle('on',!!s.fav)});
+    const au=coverUrl(s);$('#np').style.setProperty('--art',au?`url(${au})`:'none')}
   $$('[data-c=play]').forEach(b=>b.innerHTML=ic(pl?'pause':'play'));
   $$('.u-shuffle').forEach(b=>b.classList.toggle('on',S.shuffle));
   $$('.u-repeat').forEach(b=>{b.classList.toggle('on',S.repeat>0);b.dataset.m=S.repeat;b.innerHTML=ic('repeat')});
@@ -328,7 +330,7 @@ document.addEventListener('click',e=>{
   const c=e.target.closest('[data-c]');if(c){e.stopPropagation();ctl(c.dataset.c,c);return}
   const tg=e.target.closest('[data-tog]');if(tg){toggleSet(tg);return}
   const eqp=e.target.closest('[data-eqp]');if(eqp){S.eq={preset:eqp.dataset.eqp,g:[...EQP[eqp.dataset.eqp]]};if(!S.eqOn){S.eqOn=true}useGraph();savePrefs();render();return}
-  const th=e.target.closest('.th-sw');if(th){S.theme=th.dataset.theme;applyTheme();savePrefs();$$('.th-sw').forEach(b=>b.classList.toggle('on',b===th));return}
+  const wp=e.target.closest('[data-wall]');if(wp){S.wall=wp.dataset.wall;Wall.render();savePrefs();$$('[data-wall]').forEach(b=>b.classList.toggle('on',b===wp));return}
   const sf=e.target.closest('[data-sf]');if(sf){S.sf=sf.dataset.sf;$('#results').innerHTML=results();return}
   const rs=e.target.closest('[data-rs]');if(rs){S.query=rs.dataset.rs;$('#q').value=S.query;$('#results').innerHTML=results();return}
   const g=e.target.closest('[data-go]');if(g){if(g.closest('.row,.card,.li,.gtile')&&S.route.n==='search'&&S.query.trim())addRecent(S.query.trim());go(g.dataset.go);return}
@@ -338,7 +340,7 @@ document.addEventListener('click',e=>{
 function addRecent(q){const a=lsGet('auralis-rs',[]).filter(x=>x!==q);a.unshift(q);lsSet('auralis-rs',a.slice(0,8))}
 function toggleSet(el){const k=el.dataset.tog;S[k]=!S[k];el.classList.toggle('on',S[k]);el.setAttribute('aria-checked',S[k]);
   if(k==='eqOn'||k==='norm'||k==='viz'){useGraph();if(k==='viz'){ui();vizLoop()}}
-  if(k==='ambient'){applyTheme();if(S.ambient)applyAmbient(S.songs.get(S.cur))}
+  if(k==='ambient')applyTheme();
   if(k==='anim')applyTheme();
   savePrefs()}
 async function ctl(c,el){
@@ -356,6 +358,7 @@ async function ctl(c,el){
     case'eq':leaveNP();go('settings');setTimeout(()=>{const e=$('#eqh');e&&e.scrollIntoView({behavior:'smooth'})},120);break;
     case'speed':optSheet('Playback speed',[0.5,0.75,1,1.25,1.5,1.75,2].map(v=>[v,v===1?'Normal (1×)':v+'×']),S.speed,v=>{setSpeed(+v);if(S.route.n==='settings')render()});break;
     case'sleep':optSheet('Sleep timer',[['0','Off'],['15','15 minutes'],['30','30 minutes'],['45','45 minutes'],['60','1 hour'],['90','1.5 hours'],['eot','End of this song']],S.sleep?(S.sleep.eot?'eot':''):'0',v=>{setSleep(v==='eot'?'eot':+v);if(S.route.n==='settings')render()});break;
+    case'wallpick':$('#wallf').click();break;
     case'import':$('#file').click();break;case'importcsv':$('#csv').click();break;case'exportpl':exportPlaylists();break;
     case'install':if(deferredInstall){deferredInstall.prompt();deferredInstall=null;render()}break;
     case'create':sheet(`<h3>Create</h3><button data-a="pl">${ic('queue')}New playlist</button><button data-a="mp3">${ic('plus')}Add MP3 files</button><button data-a="csv">${ic('upload')}Import playlist (CSV / backup)</button>`,a=>{closeSheet();if(a==='pl')createPlaylistFlow();else if(a==='mp3')$('#file').click();else $('#csv').click()});break;
@@ -379,12 +382,15 @@ document.addEventListener('input',e=>{const t=e.target;
   else if(t.classList.contains('seek')){const d=D().duration;if(d)D().currentTime=t.value/1000*d;$$('.seek').forEach(r=>{r.value=t.value;r.style.setProperty('--p',t.value/10+'%')})}
   else if(t.classList.contains('vol')){S.vol=t.value/100;if(!xfading)applyVol(D());$$('.vol').forEach(v=>{v.value=t.value;v.style.setProperty('--p',t.value+'%')});savePrefs()}
   else if(t.dataset.rng==='xf'){S.xf=+t.value;t.style.setProperty('--p',t.value/12*100+'%');$('#xfv').textContent=S.xf?S.xf+' s':'Off';savePrefs()}
+  else if(t.dataset.rng==='wdim'){S.wdim=+t.value;t.style.setProperty('--p',(t.value-15)/70*100+'%');$('#wdv').textContent=S.wdim+'%';Wall.vars();savePrefs()}
+  else if(t.dataset.rng==='wblur'){S.wblur=+t.value;t.style.setProperty('--p',t.value/16*100+'%');$('#wbv').textContent=S.wblur+'px';Wall.vars();savePrefs()}
   else if(t.dataset.eqb!=null){const i=+t.dataset.eqb;S.eq.g[i]=+t.value;S.eq.preset='Custom';t.previousElementSibling.textContent=(t.value>0?'+':'')+t.value;if(!S.eqOn){S.eqOn=true;const sw=$('[data-tog=eqOn]');sw&&sw.classList.add('on')}useGraph();$$('[data-eqp]').forEach(b=>b.classList.remove('on'));savePrefs()}});
 document.addEventListener('change',e=>{if(e.target.id==='sort'){S.sort=e.target.value;savePrefs();render()}});
 document.addEventListener('pointerdown',e=>{if(e.target.classList&&e.target.classList.contains('seek'))S.drag=true});
 document.addEventListener('pointerup',()=>{S.drag=false});
 $('#file').addEventListener('change',e=>{const f=e.target.files;if(f&&f.length)importFiles(f);e.target.value=''});
 $('#csv').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)importPlaylistFile(f)});
+$('#wallf').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const b=await shrinkImage(f,1920);await dbPut('meta',{k:'wallpaper',blob:b});Wall.setCustom(b);S.wall='custom';Wall.render();savePrefs();if(S.route.n==='settings')render();toast('Wallpaper updated')});
 $('#lyr').addEventListener('click',e=>{const p=e.target.closest('p[data-t]');if(p){D().currentTime=+p.dataset.t}});
 document.addEventListener('keydown',e=>{const tag=(e.target.tagName||'').toLowerCase();if((tag==='input'&&e.target.type!=='range')||tag==='textarea'||e.ctrlKey||e.metaKey)return;
   if(e.code==='Space'){e.preventDefault();toggle()}
@@ -409,12 +415,14 @@ setInterval(()=>{if(S.sleep&&!S.sleep.eot)ui()},30000);
   $$('[data-ic]').forEach(b=>{b.innerHTML=ic(b.dataset.ic)+(b.dataset.l?`<span>${b.dataset.l}</span>`:'')});
   try{
     db=await openDB();
-    const [songs,pls,pref]=await Promise.all([dbAll('songs'),dbAll('playlists'),dbGet('meta','prefs')]);
+    const [songs,pls,pref,wp]=await Promise.all([dbAll('songs'),dbAll('playlists'),dbGet('meta','prefs'),dbGet('meta','wallpaper')]);
+    if(wp&&wp.blob)Wall.setCustom(wp.blob);
     songs.forEach(s=>S.songs.set(s.id,{...SONG_DEFAULTS,...s}));S.pl=pls.sort((a,b)=>a.created-b.created).map(p=>({desc:'',...p}));
     if(pref){PREF_KEYS.forEach(k=>{if(pref[k]!==undefined)S[k]=pref[k]});if(!S.eq||!Array.isArray(S.eq.g))S.eq={preset:'Flat',g:Array(10).fill(0)};
       const q=pref.q;if(q&&q.order&&q.order.length&&q.order.every(i=>S.songs.has(i))&&(q.base||[]).every(i=>S.songs.has(i))){S.q=q;S.cur=q.order[q.pos]||null;if(S.cur)S.resume={id:S.cur,t:pref.t||0};else S.q.pos=-1}}
   }catch(e){toast('Storage unavailable in this browser mode')}
-  applyVol(D());decks.forEach(prepDeck);FX.size();applyTheme();
+  if(S.wall==='custom'&&!Wall.has)S.wall='moon';if(!['moon','mountains','city','clouds','custom'].includes(S.wall))S.wall='moon';
+  applyVol(D());decks.forEach(prepDeck);FX.size();Wall.render();applyTheme();
   route();ui();if(S.cur){const s=S.songs.get(S.cur);updateMeta(s);applyAmbient(s)}
   if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
