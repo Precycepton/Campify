@@ -70,20 +70,20 @@ const S={songs:new Map(),pl:[],route:{n:'home'},q:{base:[],order:[],pos:-1,ctx:'
 const SONG_DEFAULTS={plays:0,last:0,listen:0,genre:'',year:'',track:0,lyrics:'',albumArtist:'',album:'',fav:false};
 const covers=new Map();
 const coverUrl=s=>{if(s&&!s.cover&&s.coverUrl)return s.coverUrl;if(!s||!s.cover)return null;let u=covers.get(s.id);if(!u){u=URL.createObjectURL(s.cover);covers.set(s.id,u)}return u};
-const thumb=s=>{const u=coverUrl(s);return `<div class="th" style="--h:${hue((s.album||'')+s.artist+s.title)}">${u?`<img src="${u}" alt="" loading="lazy" decoding="async">`:`<span>${esc((s.title[0]||'♪').toUpperCase())}</span>`}</div>`};
+const thumb=s=>{const u=coverUrl(s);if(!u&&!s.url)return `<div class="th localth">${ic('local')}</div>`;return `<div class="th" style="--h:${hue((s.album||'')+s.artist+s.title)}">${u?`<img src="${u}" alt="" loading="lazy" decoding="async">`:`<span>${esc((s.title[0]||'♪').toUpperCase())}</span>`}</div>`};
 let prefT;
 function savePrefs(now){clearTimeout(prefT);const go=()=>{if(!db)return;const o={k:'prefs',q:S.q,t:(typeof D==='function'&&D().currentTime)||0};PREF_KEYS.forEach(k=>o[k]=S[k]);dbPut('meta',o).catch(()=>{})};now?go():prefT=setTimeout(go,400)}
 let toastT;const toast=(m,sticky)=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);if(!sticky)toastT=setTimeout(()=>t.classList.remove('show'),2600)};
 
 /* ---------- derived library ---------- */
 const SEP=/\s*(?:,|;|\sfeat\.?\s|\sft\.?\s|\sfeaturing\s|\s&\s)\s*/i;
-const mainArtist=s=>((s.albumArtist||s.artist||'Unknown artist').split(SEP)[0]||'').trim()||'Unknown artist';
+const mainArtist=s=>s.noArtist?'':((s.albumArtist||s.artist||'').split(SEP)[0]||'').trim();
 const sorted=(arr,k)=>[...arr].sort(k==='title'?(a,b)=>a.title.localeCompare(b.title):k==='artist'?(a,b)=>a.artist.localeCompare(b.artist)||a.title.localeCompare(b.title):k==='plays'?(a,b)=>b.plays-a.plays||b.last-a.last:k==='last'?(a,b)=>b.last-a.last:(a,b)=>b.added-a.added);
 let LIB=null;const dirtyLib=()=>{LIB=null};
 function lib(){if(LIB)return LIB;const albums=new Map(),artists=new Map(),genres=new Map();
   for(const s of S.songs.values()){const ar=mainArtist(s);let ak=null;
     if(s.album){ak=s.album+'\u0001'+ar;let a=albums.get(ak);if(!a){a={key:ak,name:s.album,artist:ar,ids:[],year:s.year||''};albums.set(ak,a)}a.ids.push(s.id);if(!a.year&&s.year)a.year=s.year}
-    let r=artists.get(ar);if(!r){r={name:ar,ids:[],albums:new Set()};artists.set(ar,r)}r.ids.push(s.id);if(ak)r.albums.add(ak);
+    if(ar){let r=artists.get(ar);if(!r){r={name:ar,ids:[],albums:new Set()};artists.set(ar,r)}r.ids.push(s.id);if(ak)r.albums.add(ak)}
     if(s.genre){let g=genres.get(s.genre);if(!g){g={name:s.genre,ids:[]};genres.set(s.genre,g)}g.ids.push(s.id)}}
   for(const a of albums.values())a.ids.sort((x,y)=>{const p=S.songs.get(x),q=S.songs.get(y);return(p.track||999)-(q.track||999)||p.title.localeCompare(q.title)});
   LIB={albums,artists,genres};return LIB}
@@ -134,7 +134,7 @@ async function readTags(file){const out={};
   }catch(e){}
   return out}
 function nameGuess(fn){const n=fn.replace(/\.[^.]+$/,'').replace(/_/g,' ').replace(/^\d{1,3}[\s.\-]+(?=\D)/,'').trim();const m=n.split(/\s+-\s+/);
-  return m.length>=2?{artist:m[0].trim(),title:m.slice(1).join(' - ').trim()}:{artist:'Unknown artist',title:n||fn}}
+  return m.length>=2?{artist:m[0].trim(),title:m.slice(1).join(' - ').trim()}:{artist:'',title:n||fn}}
 function getDuration(blob){return new Promise(r=>{const a=new Audio(),u=URL.createObjectURL(blob);let done=false;
   const fin=d=>{if(done)return;done=true;URL.revokeObjectURL(u);a.removeAttribute('src');r(d)};
   a.preload='metadata';a.onloadedmetadata=()=>fin(isFinite(a.duration)?a.duration:0);a.onerror=()=>fin(0);setTimeout(()=>fin(0),8000);a.src=u})}
@@ -154,7 +154,7 @@ async function importFiles(list){
     try{
       const blob=f.type==='audio/mpeg'?f:new Blob([f],{type:'audio/mpeg'});
       const tags=await readTags(f),g=nameGuess(f.name),dur=await getDuration(blob);
-      const s={...SONG_DEFAULTS,id:uid(),key,title:tags.title||g.title,artist:tags.artist||g.artist,albumArtist:tags.albumArtist||'',album:tags.album||'',genre:tags.genre||'',year:tags.year||'',track:tags.track||0,lyrics:tags.lyrics||'',dur,added:Date.now()+i,cover:tags.cover||null,size:f.size};
+      const s={...SONG_DEFAULTS,id:uid(),key,title:tags.title||g.title,artist:(tags.artist||g.artist)||'Imported MP3',noArtist:!(tags.artist||g.artist),albumArtist:tags.albumArtist||'',album:tags.album||'',genre:tags.genre||'',year:tags.year||'',track:tags.track||0,lyrics:tags.lyrics||'',dur,added:Date.now()+i,cover:tags.cover||null,size:f.size};
       await txDone(['songs','blobs'],t=>{t.objectStore('songs').put(s);t.objectStore('blobs').put({id:s.id,blob})});
       S.songs.set(s.id,s);have.add(key);n++;
     }catch(e){bad++;if(e&&e.name==='QuotaExceededError'){toast('Device storage is full');break}}

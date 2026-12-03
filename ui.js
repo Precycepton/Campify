@@ -20,11 +20,11 @@ function optSheet(title,items,cur,onPick){sheet(`<h3>${esc(title)}</h3>${items.m
 
 /* ---------- collections ---------- */
 function mixes(){const all=[...S.songs.values()];if(all.length<6)return[];
-  const groups=new Map();for(const s of all){const k=s.genre||mainArtist(s);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(s)}
+  const groups=new Map();for(const s of all){const k=s.genre||mainArtist(s);if(!k)continue;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(s)}
   let list=[...groups.values()].filter(a=>a.length>=3).sort((a,b)=>b.length-a.length).slice(0,6);if(!list.length)list=[all];
   const day=Math.floor(Date.now()/864e5);
   return list.map((a,i)=>{const ids=shufR(a.map(x=>x.id),mulberry(day*31+i+1)).slice(0,40);
-    const ars=[...new Set(ids.map(id=>mainArtist(S.songs.get(id))))].slice(0,3).join(', ');
+    const ars=[...new Set(ids.map(id=>mainArtist(S.songs.get(id))).filter(Boolean))].slice(0,3).join(', ');
     return{id:'mix'+(i+1),name:'Daily Mix '+(i+1),desc:ars+' and more',ids,kind:'Mix',virt:true,icon:'spark'}})}
 function vcoll(id){const all=[...S.songs.values()];
   if(id==='fav')return{id,name:'Liked Songs',desc:'Songs you love',ids:favIds(),kind:'Playlist',virt:true,fav:true};
@@ -82,9 +82,10 @@ function vHome(){const all=[...S.songs.values()],h=new Date().getHours(),g=h<5?'
   o+=shelf('Recently imported',imp.slice(0,10).map(songCard).join(''),'library/imported');
   o+=shelf('Discover',[...L.albums.values()].slice(0,14).map(albumCard).join(''),'library/albums');
   return o}
-function vLibrary(tab){const tabs=[['playlists','Playlists'],['albums','Albums'],['artists','Artists'],['songs','Songs'],['liked','Liked'],['imported','Imported'],['downloaded','Downloaded']],L=lib(),all=[...S.songs.values()];
+function vLibrary(tab){const lp0=S.pl.find(x=>x.local),tabs=[['playlists','Playlists'],['albums','Albums'],['artists','Artists'],['songs','Songs'],['liked','Liked'],['imported','Imported'],['downloaded','Downloaded']],L=lib(),all=[...S.songs.values()];
   let o=mobTop()+`<div class="top"><h1 class="gt">Your Library</h1><div class="acts"><button class="ib" data-c="viewtog" aria-label="Toggle view">${ic(S.view==='grid'?'list':'grid')}</button><button class="btn sm dsk-only" data-c="newpl">${ic('plus')}New playlist</button></div></div>
   <div class="chips">${tabs.map(([k,l])=>`<button class="chip${tab===k?' on':''}" data-go="library/${k}">${l}</button>`).join('')}</div>`;
+  if(lp0&&tab!=='imported')o+=`<div class="list" style="margin:4px 0 6px"><button class="li" data-go="pl/${lp0.id}" style="padding:6px 8px"><div class="thw">${plCv(lp0)}</div><div class="meta"><div class="t">Local files</div><div class="a">On this device · ${lp0.ids.length} song${lp0.ids.length===1?'':'s'}</div></div></button></div>`;
   if(!all.length&&tab!=='playlists')return o+emptyState();
   const lst=(items,fn)=>S.view==='grid'?`<div class="grid">${items.map(fn[0]).join('')}</div>`:`<div class="list">${items.map(fn[1]).join('')}</div>`;
   const lrow=(go,cv,t,a,rd)=>`<button class="li" data-go="${go}" style="padding:6px 8px"><div class="thw" style="${rd?'border-radius:50%':''}">${cv}</div><div class="meta"><div class="t">${esc(t)}</div><div class="a">${esc(a)}</div></div></button>`;
@@ -192,7 +193,7 @@ function tick(){const a=D(),d=a.duration||0,t=a.currentTime||0,p=d?t/d:0,s=S.son
   if(lyr.synced&&lyr.id===S.cur&&npVisible()&&S.tab==='lyrics')lyricTick(t)}
 function ui(){const s=S.songs.get(S.cur),pl=!D().paused&&hasSrc(D());
   document.body.classList.toggle('has-song',!!s);document.body.classList.toggle('is-playing',pl);document.body.classList.toggle('vizon',S.viz);
-  if(s){$$('.u-title').forEach(e=>e.textContent=s.title);$$('.u-artist').forEach(e=>e.textContent=s.artist);
+  if(s){$$('.u-title').forEach(e=>e.textContent=s.title);$$('.u-artist').forEach(e=>{e.textContent=s.artist;e.classList.toggle('lnk',!s.noArtist)});
     $$('.u-thumb').forEach(e=>{if(e.dataset.sid!==s.id){e.dataset.sid=s.id;e.innerHTML=thumb(s)}});
     $$('.u-fav').forEach(b=>{b.innerHTML=ic(s.fav?'heartf':'heart');b.classList.toggle('on',!!s.fav)});
     $$('.u-src').forEach(e=>e.textContent=s.url?'Internet Archive \u00b7 streaming'+(s.license?' \u00b7 '+s.license:''):'On this device \u00b7 MP3'+(s.dl?' \u00b7 downloaded':''));
@@ -256,7 +257,7 @@ function songMenu(id,ctx){const s=S.songs.get(id);if(!s)return;const pid=ctx&&ct
   sheet(`<div class="sh-head"><div class="thw">${thumb(s)}</div><div><b>${esc(s.title)}</b><span>${esc(s.artist)}</span></div></div>
   <button data-a="next">${ic('playnext')}Play next</button><button data-a="queue">${ic('queue')}Add to queue</button><button data-a="addpl">${ic('plus')}Add to playlist</button>
   <button data-a="fav">${ic(s.fav?'heartf':'heart')}${s.fav?'Remove from Liked Songs':'Add to Liked Songs'}</button>
-  <button data-a="artist">${ic('person')}Go to artist</button>${s.album?`<button data-a="album">${ic('album')}Go to album</button>`:''}
+  ${s.noArtist?'':`<button data-a="artist">${ic('person')}Go to artist</button>`}${s.album?`<button data-a="album">${ic('album')}Go to album</button>`:''}
   <button data-a="lyrics">${ic('lyrics')}${s.lyrics?'Edit lyrics':'Add lyrics'}</button>
   ${p?`<button data-a="up">${ic('up')}Move up</button><button data-a="down">${ic('down')}Move down</button><button data-a="rm">${ic('x')}Remove from this playlist</button>`:''}
   <button data-a="edit">${ic('edit')}Edit info &amp; cover</button><button class="danger" data-a="del">${ic('trash')}Delete from library</button>`,async a=>{
@@ -270,12 +271,12 @@ function songMenu(id,ctx){const s=S.songs.get(id);if(!s)return;const pid=ctx&&ct
     else if(a==='edit')editSong(id);
     else if(a==='del'&&await confirmBox('Delete song?',`"${s.title}" will be removed from this device.`,'Delete'))deleteSong(id)})}
 async function editSong(id){const s=S.songs.get(id);
-  sheet(`<h3>Edit info</h3><label class="fld">Title<input name="title" value="${esc(s.title)}"></label><label class="fld">Artist<input name="artist" value="${esc(s.artist)}"></label><div class="row2"><label class="fld">Album<input name="album" value="${esc(s.album)}"></label><label class="fld">Genre<input name="genre" value="${esc(s.genre)}"></label></div><div class="row2"><label class="fld">Year<input name="year" value="${esc(s.year)}" inputmode="numeric"></label><label class="fld">Track #<input name="track" value="${s.track||''}" inputmode="numeric"></label></div>
+  sheet(`<h3>Edit info</h3><label class="fld">Title<input name="title" value="${esc(s.title)}"></label><label class="fld">Artist<input name="artist" value="${esc(s.noArtist?'':s.artist)}"></label><div class="row2"><label class="fld">Album<input name="album" value="${esc(s.album)}"></label><label class="fld">Genre<input name="genre" value="${esc(s.genre)}"></label></div><div class="row2"><label class="fld">Year<input name="year" value="${esc(s.year)}" inputmode="numeric"></label><label class="fld">Track #<input name="track" value="${s.track||''}" inputmode="numeric"></label></div>
   <div class="btns" style="justify-content:space-between"><div style="display:flex;gap:8px"><button class="btn ghost sm" data-a="cover">${ic('image')}Change cover</button>${s.cover?`<button class="btn ghost sm" data-a="nocover">Remove cover</button>`:''}</div><div style="display:flex;gap:8px"><button class="btn ghost" data-a="cancel">Cancel</button><button class="btn" data-a="ok">Save</button></div></div>`,async a=>{
     if(a==='cover'){imgTarget=id;closeSheet();$('#img').click();return}
     if(a==='nocover'){closeSheet();s.cover=null;const u=covers.get(id);if(u){URL.revokeObjectURL(u);covers.delete(id)}tints.delete(id);$$('.u-thumb').forEach(e=>delete e.dataset.sid);return saveSong(s)}
     if(a!=='ok'){closeSheet();return}
-    const v=n=>$(`#sheet [name=${n}]`).value.trim();closeSheet();s.title=v('title')||s.title;s.artist=v('artist')||'Unknown artist';s.album=v('album');s.genre=v('genre');s.year=v('year').slice(0,4);s.track=parseInt(v('track'))||0;saveSong(s)})}
+    const v=n=>$(`#sheet [name=${n}]`).value.trim();closeSheet();s.title=v('title')||s.title;{const av=v('artist');s.artist=av||(s.url?'Internet Archive':'Imported MP3');s.noArtist=!av}s.album=v('album');s.genre=v('genre');s.year=v('year').slice(0,4);s.track=parseInt(v('track'))||0;saveSong(s)})}
 let imgTarget=null;
 $('#img').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';const s=S.songs.get(imgTarget);if(!f||!s)return;
   s.cover=await shrinkImage(f);const u=covers.get(s.id);if(u){URL.revokeObjectURL(u);covers.delete(s.id)}tints.delete(s.id);$$('.u-thumb').forEach(x=>delete x.dataset.sid);await saveSong(s);applyAmbient(s);toast('Cover updated')});
@@ -373,7 +374,7 @@ async function ctl(c,el){
     case'fav':toggleFav(S.cur);break;
     case'lyricsbtn':openNP('lyrics');break;case'queuebtn':openNP('queue');break;
     case'clearq':clearQueue();break;
-    case'toartist':{const s=S.songs.get(S.cur);if(s){leaveNP();go('artist/'+enc(mainArtist(s)))}break}
+    case'toartist':{const s=S.songs.get(S.cur);if(s&&!s.noArtist){leaveNP();go('artist/'+enc(mainArtist(s)))}break}
     case'npmenu':{const s=S.songs.get(S.cur);if(s)songMenu(s.id,'');break}
     case'viz':{S.viz=!S.viz;useGraph();ui();vizLoop();savePrefs();break}
     case'eq':leaveNP();go('settings');setTimeout(()=>{const e=$('#eqh');e&&e.scrollIntoView({behavior:'smooth'})},120);break;
@@ -446,6 +447,7 @@ setInterval(()=>{if(S.sleep&&!S.sleep.eot)ui()},30000);
     if(pref){PREF_KEYS.forEach(k=>{if(pref[k]!==undefined)S[k]=pref[k]});if(!S.eq||!Array.isArray(S.eq.g))S.eq={preset:'Flat',g:Array(10).fill(0)};
       const q=pref.q;if(q&&q.order&&q.order.length&&q.order.every(i=>S.songs.has(i))&&(q.base||[]).every(i=>S.songs.has(i))){S.q=q;S.cur=q.order[q.pos]||null;if(S.cur)S.resume={id:S.cur,t:pref.t||0};else S.q.pos=-1}}
   }catch(e){toast('Storage unavailable in this browser mode')}
+  try{for(const s of S.songs.values()){if(!s.noArtist&&(!s.artist||/^unknown artist$/i.test(s.artist))){s.artist=s.url?'Internet Archive':'Imported MP3';s.noArtist=true;await dbPut('songs',s)}}dirtyLib()}catch(e){}
   S.smode='ia';try{await syncLocal()}catch(e){}
   if(!S.wmig2){S.wmig2=1;S.wblur=0;S.wdim=20}if(!S.wmig){S.wmig=1;if(S.wall!=='custom')S.wall='online'}if(S.wall==='custom'&&!Wall.has)S.wall='online';if(!['online','moon','mountains','city','clouds','custom'].includes(S.wall))S.wall='online';if(!Array.isArray(S.wcats)||!S.wcats.length)S.wcats=['city'];
   applyVol(D());decks.forEach(prepDeck);FX.size();Wall.render();applyTheme();

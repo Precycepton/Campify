@@ -43,7 +43,7 @@ function pauseAll(){killFade();D().pause()}
 function autoFill(){const q=S.q,cur=S.songs.get(S.cur);if(!cur)return false;
   const recent=new Set(q.order.slice(-60)),ar=mainArtist(cur);
   let pool=[...S.songs.values()].filter(s=>!recent.has(s.id));
-  const sim=pool.filter(s=>mainArtist(s)===ar||(cur.genre&&s.genre===cur.genre));
+  const sim=pool.filter(s=>(ar&&mainArtist(s)===ar)||(cur.genre&&s.genre===cur.genre));
   pool=shuf(sim.length>=5?sim:pool).slice(0,20);if(!pool.length)return false;
   q.order.push(...pool.map(s=>s.id));q.base.push(...pool.map(s=>s.id));q.ctx='Autoplay';return true}
 function next(auto){const q=S.q;if(!q.order.length)return;
