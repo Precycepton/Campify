@@ -7,6 +7,7 @@ let playTok=0,xfTimer=0,xfOld=null,xfading=false,trk=null,sleepT=0,sleepEot=fals
 const hasSrc=a=>!!a.getAttribute('src');
 const applyVol=(a,m=1)=>{a.volume=Math.max(0,Math.min(1,S.vol*m))};
 function setSrc(i,blob){if(urls[i])URL.revokeObjectURL(urls[i]);urls[i]=URL.createObjectURL(blob);decks[i].src=urls[i]}
+function setUrl(i,url){if(urls[i]){URL.revokeObjectURL(urls[i]);urls[i]=null}const d=decks[i];d._noco=0;d.crossOrigin='anonymous';d.src=url}
 function clearDeck(i){const a=decks[i];a.pause();a.removeAttribute('src');a.load();if(urls[i]){URL.revokeObjectURL(urls[i]);urls[i]=null}}
 function prepDeck(a){a.loop=S.repeat===2;a.playbackRate=S.speed;a.preservesPitch=true;a.mozPreservesPitch=true;a.webkitPreservesPitch=true}
 function killFade(){if(xfTimer){clearInterval(xfTimer);xfTimer=0}if(xfOld!=null){clearDeck(xfOld);xfOld=null;applyVol(D())}xfading=false}
@@ -23,6 +24,9 @@ async function playAt(pos,o={}){
   killFade();const tok=++playTok;
   S.q.pos=pos;S.cur=id;trk={id,acc:0,last:-1,counted:false};
   updateMeta(s);ui();markPlaying();applyAmbient(s);npChanged();
+  if(s.url){if(!navigator.onLine){toast("You're offline \u2014 this track streams from the Internet Archive");return}
+    clearDeck(1-ci);ensureGraphIfNeeded();setUrl(ci,s.url);const a=D();prepDeck(a);applyVol(a);if(o.start>0)a.currentTime=o.start;
+    try{await a.play()}catch(e){}savePrefs();return}
   let rec;try{rec=await dbGet('blobs',id)}catch(e){}
   if(tok!==playTok)return;
   if(!rec){toast('Audio file missing');return}
@@ -71,9 +75,9 @@ function maybeCrossfade(){
   startFade(p)}
 async function startFade(p){
   xfading=true;const id=S.q.order[p],s=S.songs.get(id);if(!s){xfading=false;return}
-  const tok=++playTok;let rec;try{rec=await dbGet('blobs',id)}catch(e){}
+  const tok=++playTok;let rec;if(s.url)rec=navigator.onLine?{url:s.url}:null;else try{rec=await dbGet('blobs',id)}catch(e){}
   if(tok!==playTok||!rec){if(tok===playTok)xfading=false;return}
-  const old=ci,nw=1-ci;clearDeck(nw);ensureGraphIfNeeded();setSrc(nw,rec.blob);const b=decks[nw];prepDeck(b);b.volume=0;
+  const old=ci,nw=1-ci;clearDeck(nw);ensureGraphIfNeeded();(rec.url?setUrl(nw,rec.url):setSrc(nw,rec.blob));const b=decks[nw];prepDeck(b);b.volume=0;
   try{await b.play()}catch(e){if(tok===playTok)xfading=false;return}
   if(tok!==playTok){b.pause();return}
   ci=nw;xfOld=old;S.q.pos=p;S.cur=id;trk={id,acc:0,last:-1,counted:false};
@@ -101,12 +105,14 @@ decks.forEach(a=>{
   a.addEventListener('ended',e=>{if(mine(e))next(true)});
   a.addEventListener('playing',e=>{if(mine(e))errRun=0});
   a.addEventListener('loadedmetadata',e=>{if(mine(e)){tick();posState()}});
-  a.addEventListener('error',e=>{if(!mine(e)||!hasSrc(a))return;toast("Can't play this file");if(++errRun<4&&S.q.order.length>1)setTimeout(()=>next(true),700)});
+  a.addEventListener('error',e=>{if(!mine(e)||!hasSrc(a))return;const cs=S.songs.get(S.cur);
+    if(cs&&cs.url&&a.crossOrigin&&!G&&!a._noco){a._noco=1;a.removeAttribute('crossorigin');a.src=cs.url;a.play().catch(()=>{});return}
+    toast(cs&&cs.url?"Couldn't stream this track":"Can't play this file");if(++errRun<4&&S.q.order.length>1)setTimeout(()=>next(true),700)});
   let lastPos=0;a.addEventListener('timeupdate',e=>{if(!mine(e))return;tick();trackStats(a);if(S.xf>0)maybeCrossfade();const n=Date.now();if(n-lastPos>1000){lastPos=n;posState()}if(n-svT>6000){svT=n;savePrefs()}})});
 let svT=0;
 function posState(){try{const a=D();if('mediaSession'in navigator&&isFinite(a.duration)&&a.duration>0)navigator.mediaSession.setPositionState({duration:a.duration,position:Math.min(a.currentTime,a.duration),playbackRate:a.playbackRate||1})}catch(e){}}
 function updateMeta(s){if(!('mediaSession'in navigator))return;const u=coverUrl(s);
-  navigator.mediaSession.metadata=new MediaMetadata({title:s.title,artist:s.artist,album:s.album||'Auralis',artwork:u?[{src:u,sizes:'512x512',type:s.cover.type||'image/jpeg'}]:[{src:new URL('icon-512.png',location.href).href,sizes:'512x512',type:'image/png'}]})}
+  navigator.mediaSession.metadata=new MediaMetadata({title:s.title,artist:s.artist,album:s.album||'Auralis',artwork:u?[{src:u,sizes:'512x512',type:(s.cover&&s.cover.type)||'image/jpeg'}]:[{src:new URL('icon-512.png',location.href).href,sizes:'512x512',type:'image/png'}]})}
 if('mediaSession'in navigator){const ms=navigator.mediaSession;
   [['play',()=>{const a=D();if(!hasSrc(a))toggle();else a.play().catch(()=>{})}],['pause',()=>pauseAll()],['previoustrack',()=>prev()],['nexttrack',()=>next()],
    ['seekbackward',d=>{D().currentTime=Math.max(0,D().currentTime-(d.seekOffset||10))}],

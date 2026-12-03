@@ -69,7 +69,7 @@ const S={songs:new Map(),pl:[],route:{n:'home'},q:{base:[],order:[],pos:-1,ctx:'
   theme:'midnight',wall:'online',wcats:['city','rain','sunset','sakura','moon','stars'],wrot:0,wq:'full',wcur:null,wproxy:'',wblur:0,wdim:20,ambient:true,anim:false,view:'grid',sort:'recent',query:'',sf:'all',drag:false,sleep:null,resume:null,tab:'play'};
 const SONG_DEFAULTS={plays:0,last:0,listen:0,genre:'',year:'',track:0,lyrics:'',albumArtist:'',album:'',fav:false};
 const covers=new Map();
-const coverUrl=s=>{if(!s||!s.cover)return null;let u=covers.get(s.id);if(!u){u=URL.createObjectURL(s.cover);covers.set(s.id,u)}return u};
+const coverUrl=s=>{if(s&&!s.cover&&s.coverUrl)return s.coverUrl;if(!s||!s.cover)return null;let u=covers.get(s.id);if(!u){u=URL.createObjectURL(s.cover);covers.set(s.id,u)}return u};
 const thumb=s=>{const u=coverUrl(s);return `<div class="th" style="--h:${hue((s.album||'')+s.artist+s.title)}">${u?`<img src="${u}" alt="" loading="lazy" decoding="async">`:`<span>${esc((s.title[0]||'♪').toUpperCase())}</span>`}</div>`};
 let prefT;
 function savePrefs(now){clearTimeout(prefT);const go=()=>{if(!db)return;const o={k:'prefs',q:S.q,t:(typeof D==='function'&&D().currentTime)||0};PREF_KEYS.forEach(k=>o[k]=S[k]);dbPut('meta',o).catch(()=>{})};now?go():prefT=setTimeout(go,400)}
@@ -87,8 +87,8 @@ function lib(){if(LIB)return LIB;const albums=new Map(),artists=new Map(),genres
     if(s.genre){let g=genres.get(s.genre);if(!g){g={name:s.genre,ids:[]};genres.set(s.genre,g)}g.ids.push(s.id)}}
   for(const a of albums.values())a.ids.sort((x,y)=>{const p=S.songs.get(x),q=S.songs.get(y);return(p.track||999)-(q.track||999)||p.title.localeCompare(q.title)});
   LIB={albums,artists,genres};return LIB}
-const coverSong=ids=>ids.map(i=>S.songs.get(i)).find(s=>s&&s.cover);
-function collCover(ids,fallback){const cs=[];for(const i of ids){const s=S.songs.get(i);if(s&&s.cover&&!cs.some(c=>c.cover===s.cover))cs.push(s);if(cs.length>=4)break}
+const coverSong=ids=>ids.map(i=>S.songs.get(i)).find(s=>s&&(s.cover||s.coverUrl));
+function collCover(ids,fallback){const cs=[];for(const i of ids){const s=S.songs.get(i);if(s&&(s.cover||s.coverUrl)&&!cs.some(c=>(c.cover||c.coverUrl)===(s.cover||s.coverUrl)))cs.push(s);if(cs.length>=4)break}
   if(cs.length>=4)return `<div class="mos">${cs.map(thumb).join('')}</div>`;
   if(cs.length)return thumb(cs[0]);return fallback||''}
 const favIds=()=>sorted([...S.songs.values()].filter(s=>s.fav),'recent').map(s=>s.id);

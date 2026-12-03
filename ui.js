@@ -92,7 +92,7 @@ function vLibrary(tab){const tabs=[['playlists','Playlists'],['albums','Albums']
     if(!S.pl.length)o+=`<p class="hint">Create a playlist to organize your music.</p>`}
   else if(tab==='albums'){const a=[...L.albums.values()].sort((x,y)=>x.name.localeCompare(y.name));o+=a.length?lst(a,[albumCard,x=>lrow('album/'+enc(x.key),collCover(x.ids),x.name,x.artist)]):`<p class="hint">No albums yet. Album tags are read from your MP3 files.</p>`}
   else if(tab==='artists'){const a=[...L.artists.values()].sort((x,y)=>x.name.localeCompare(y.name));o+=lst(a,[artistCard,x=>lrow('artist/'+enc(x.name),collCover(x.ids,`<div class="th" style="--h:${hue(x.name)}"><span>${esc(x.name[0].toUpperCase())}</span></div>`),x.name,`${x.ids.length} songs`,true)])}
-  else if(tab==='imported'){const ids=sorted(all,'recent').map(s=>s.id);o+=songRows(ids,{ctx:'Imported music',num:true})}
+  else if(tab==='imported'){const ids=sorted(all.filter(s=>!s.url),'recent').map(s=>s.id);o+=songRows(ids,{ctx:'Imported music',num:true})}
   else if(tab==='downloaded'){const ids=sorted(all.filter(s=>s.dl),'recent').map(s=>s.id);o+=ids.length?songRows(ids,{ctx:'Downloaded music',num:true}):`<p class="hint">Songs you save with the download button on the player show up here.</p>`}
   else if(tab==='liked'){const ids=favIds();o+=ids.length?songRows(ids,{ctx:'Liked Songs',num:true,pl:'fav'}):`<p class="hint">Tap the heart on any song to like it.</p>`}
   else{o+=`<div class="acts" style="margin-bottom:10px"><select id="sort" aria-label="Sort"><option value="recent">Recently added</option><option value="title">Title</option><option value="artist">Artist</option><option value="plays">Most played</option></select><span class="a">${all.length} songs</span></div>`+songRows(sorted(all,S.sort).map(s=>s.id),{ctx:'Library',num:true})}
@@ -111,8 +111,8 @@ function vArtist(name){const a=lib().artists.get(name);if(!a)return vColl(null);
   <div class="acts"><button class="play big" data-c="aplay" data-n="${esc(a.name)}">${ic('play')}</button><button class="ib" data-c="ashuffle" data-n="${esc(a.name)}" style="font-size:26px">${ic('shuffle')}</button></div></div></div>`)+
   `<section><h2>Popular</h2>${songRows(pop,{ctx:a.name,num:true})}</section>`+(albums.length?shelf('Albums',albums.map(albumCard).join('')):'')+`<section><h2>All songs</h2>${songRows(sorted(songs,'title').map(s=>s.id),{ctx:a.name,num:true})}</section>`}
 function vPlaylists(){return vLibrary('playlists')}
-function vSearch(){return mobTop()+`<div class="top"><h1 class="gt">Search</h1></div><div class="sbox">${ic('search')}<input id="q" type="search" placeholder="Songs, artists, albums, playlists" value="${esc(S.query)}" autocomplete="off" enterkeyhint="search"></div><div id="results">${results()}</div>`}
-function results(){const q=S.query.trim().toLowerCase(),L=lib();
+function vSearch(){return mobTop()+`<div class="top"><h1 class="gt">Search</h1></div><div class="sbox">${ic('search')}<input id="q" type="search" placeholder="${S.smode==='ia'?'Search free music on the Internet Archive':'Songs, artists, albums, playlists'}" value="${esc(S.query)}" autocomplete="off" enterkeyhint="search"></div><div class="chips smode"><button class="chip${S.smode==='ia'?'':' on'}" data-smode="lib">My library</button><button class="chip${S.smode==='ia'?' on':''}" data-smode="ia">Internet Archive</button></div><div id="results">${results()}</div>`}
+function results(){if(S.smode==='ia'&&typeof IA!=='undefined')return IA.html();const q=S.query.trim().toLowerCase(),L=lib();
   if(!q){const rs=lsGet('auralis-rs',[]),gs=[...L.genres.values()].sort((a,b)=>b.ids.length-a.ids.length);
     return (rs.length?`<section><div class="sech"><h2>Recent searches</h2><button data-c="clearrs">Clear</button></div><div class="chips" style="flex-wrap:wrap">${rs.map(r=>`<button class="chip" data-rs="${esc(r)}">${esc(r)}</button>`).join('')}</div></section>`:'')+
       (gs.length?`<h2>Browse genres</h2><div class="genres">${gs.map(g=>`<button class="gtile" style="--h:${hue(g.name)}" data-go="genre/${enc(g.name)}">${esc(g.name)}<small>${g.ids.length} songs</small></button>`).join('')}</div>`:`<p class="hint">Search your whole library by title, artist, album or genre.</p>`)}
@@ -195,7 +195,7 @@ function ui(){const s=S.songs.get(S.cur),pl=!D().paused&&hasSrc(D());
   if(s){$$('.u-title').forEach(e=>e.textContent=s.title);$$('.u-artist').forEach(e=>e.textContent=s.artist);
     $$('.u-thumb').forEach(e=>{if(e.dataset.sid!==s.id){e.dataset.sid=s.id;e.innerHTML=thumb(s)}});
     $$('.u-fav').forEach(b=>{b.innerHTML=ic(s.fav?'heartf':'heart');b.classList.toggle('on',!!s.fav)});
-    $$('.u-src').forEach(e=>e.textContent='On this device \u00b7 MP3'+(s.dl?' \u00b7 downloaded':''));
+    $$('.u-src').forEach(e=>e.textContent=s.url?'Internet Archive \u00b7 streaming'+(s.license?' \u00b7 '+s.license:''):'On this device \u00b7 MP3'+(s.dl?' \u00b7 downloaded':''));
     const au=coverUrl(s);$('#np').style.setProperty('--art',au?`url(${au})`:'none')}
   $$('[data-c=play]').forEach(b=>b.innerHTML=ic(pl?'pause':'play'));
   $$('.u-shuffle').forEach(b=>b.classList.toggle('on',S.shuffle));
@@ -342,6 +342,8 @@ document.addEventListener('click',async e=>{
   const tg=e.target.closest('[data-tog]');if(tg){toggleSet(tg);return}
   const eqp=e.target.closest('[data-eqp]');if(eqp){S.eq={preset:eqp.dataset.eqp,g:[...EQP[eqp.dataset.eqp]]};if(!S.eqOn){S.eqOn=true}useGraph();savePrefs();render();return}
   const wp=e.target.closest('[data-wall]');if(wp){S.wall=wp.dataset.wall;Wall.render();savePrefs();$$('[data-wall]').forEach(b=>b.classList.toggle('on',b===wp));return}
+  const sm=e.target.closest('[data-smode]');if(sm){S.smode=sm.dataset.smode;render();if(S.smode==='ia'&&typeof IA!=='undefined'&&IA.state.q!==S.query)IA.input(S.query);return}
+  const iaB=e.target.closest('[data-ia]');if(iaB&&typeof IA!=='undefined'){IA.click(iaB.dataset.ia);return}
   const wr=e.target.closest('[data-wrot]');if(wr){S.wrot=+wr.dataset.wrot;$$('[data-wrot]').forEach(b=>b.classList.toggle('on',b===wr));Wall.startRot();savePrefs();return}
   const sf=e.target.closest('[data-sf]');if(sf){S.sf=sf.dataset.sf;$('#results').innerHTML=results();return}
   const rs=e.target.closest('[data-rs]');if(rs){S.query=rs.dataset.rs;$('#q').value=S.query;$('#results').innerHTML=results();return}
@@ -370,7 +372,7 @@ async function ctl(c,el){
     case'eq':leaveNP();go('settings');setTimeout(()=>{const e=$('#eqh');e&&e.scrollIntoView({behavior:'smooth'})},120);break;
     case'speed':optSheet('Playback speed',[0.5,0.75,1,1.25,1.5,1.75,2].map(v=>[v,v===1?'Normal (1×)':v+'×']),S.speed,v=>{setSpeed(+v);if(S.route.n==='settings')render()});break;
     case'sleep':optSheet('Sleep timer',[['0','Off'],['15','15 minutes'],['30','30 minutes'],['45','45 minutes'],['60','1 hour'],['90','1.5 hours'],['eot','End of this song']],S.sleep?(S.sleep.eot?'eot':''):'0',v=>{setSleep(v==='eot'?'eot':+v);if(S.route.n==='settings')render()});break;
-    case'dl':{const s=S.songs.get(S.cur);if(!s)break;const r=await dbGet('blobs',s.id);if(!r||!r.blob){toast('File not found');break}const a=document.createElement('a'),u=URL.createObjectURL(r.blob);a.href=u;a.download=(s.artist?s.artist+' - ':'')+s.title+'.mp3';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4e3);if(!s.dl){s.dl=true;await dbPut('songs',s)}toast('Saved to your downloads');break}
+    case'dl':{const s=S.songs.get(S.cur);if(!s)break;if(s.url){window.open(s.page||s.url,'_blank','noopener');toast('Opened on archive.org');break}const r=await dbGet('blobs',s.id);if(!r||!r.blob){toast('File not found');break}const a=document.createElement('a'),u=URL.createObjectURL(r.blob);a.href=u;a.download=(s.artist?s.artist+' - ':'')+s.title+'.mp3';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4e3);if(!s.dl){s.dl=true;await dbPut('songs',s)}toast('Saved to your downloads');break}
     case'wallnext':S.wall='online';Wall.render();Wall.next({force:1});break;
     case'wallrefresh':S.wall='online';Wall.refresh();break;
     case'wallpick':$('#wallf').click();break;
@@ -392,7 +394,7 @@ async function ctl(c,el){
       decks.forEach((_,i)=>clearDeck(i));await txDone(['songs','blobs','playlists','meta'],t=>['songs','blobs','playlists','meta'].forEach(n=>t.objectStore(n).clear()));location.reload()}break;
   }}
 document.addEventListener('input',e=>{const t=e.target;
-  if(t.id==='q'){S.query=t.value;$('#results').innerHTML=results()}
+  if(t.id==='q'){S.query=t.value;if(S.smode==='ia'&&typeof IA!=='undefined')IA.input(t.value);else $('#results').innerHTML=results()}
   else if(t.id==='pq'){}
   else if(t.classList.contains('seek')){const d=D().duration;if(d)D().currentTime=t.value/1000*d;$$('.seek').forEach(r=>{r.value=t.value;r.style.setProperty('--p',t.value/10+'%')})}
   else if(t.classList.contains('vol')){S.vol=t.value/100;if(!xfading)applyVol(D());$$('.vol').forEach(v=>{v.value=t.value;v.style.setProperty('--p',t.value+'%')});savePrefs()}
