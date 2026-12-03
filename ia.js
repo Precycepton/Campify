@@ -43,16 +43,18 @@ const IA=(()=>{
     try{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);const r=await fetch(url,{method:'HEAD',signal:c.signal});clearTimeout(t);return r.status<400}catch(e){return true}}
 
   /* ----- search ----- */
+  async function searchRaw(q,page,signal){const key=q.trim().toLowerCase()+'|'+page;let d=memS.get(key);if(d)return d;
+    const u=`${API}/advancedsearch.php?q=${encodeURIComponent(query(q))}&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=licenseurl&fl[]=year&fl[]=subject&fl[]=downloads&rows=${ROWS}&page=${page}&output=json`;
+    const j=await getJSON(u,signal);if(!j||!j.response)throw new Error('bad response');d=j.response;memS.set(key,d);return d}
+  const toItems=d=>(d.docs||[]).map(x=>({id:x.identifier,title:arr(x.title)||x.identifier,creator:arr(x.creator),lic:licInfo(x.licenseurl),year:arr(x.year),subj:[].concat(x.subject||[]).map(String).slice(0,3)})).filter(x=>x.id&&x.lic);
   async function run(q,page){
     const my=++tok;if(ctl)ctl.abort();ctl=new AbortController();
     if(q.trim().length<MINLEN){Object.assign(st,{items:[],num:0,page:0,loading:false,err:'',done:false});paint();return}
     const key=q.trim().toLowerCase()+'|'+page;
     st.loading=true;st.err='';paint();
-    try{let d=memS.get(key);if(!d){
-        const u=`${API}/advancedsearch.php?q=${encodeURIComponent(query(q))}&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=licenseurl&fl[]=year&fl[]=downloads&rows=${ROWS}&page=${page}&output=json`;
-        const j=await getJSON(u,ctl.signal);if(!j||!j.response)throw new Error('bad response');d=j.response;memS.set(key,d)}
+    try{const d=await searchRaw(q,page,ctl.signal);
       if(my!==tok)return;
-      const got=(d.docs||[]).map(x=>({id:x.identifier,title:arr(x.title)||x.identifier,creator:arr(x.creator),lic:licInfo(x.licenseurl),year:arr(x.year)})).filter(x=>x.id&&x.lic);
+      const got=toItems(d);
       const seen=new Set(page>1?st.items.map(i=>i.id):[]);const add=got.filter(x=>!seen.has(x.id));
       st.items=page>1?[...st.items,...add]:add;st.num=d.numFound||0;st.page=page;st.done=(d.docs||[]).length<ROWS||page*ROWS>=st.num;st.loading=false}
     catch(e){if(my!==tok||(e&&e.name==='AbortError'&&ctl.signal.aborted))return;st.loading=false;st.err=navigator.onLine?'Couldn’t reach the Internet Archive. Please try again.':'You’re offline. Internet Archive search needs a connection.'}
@@ -61,8 +63,8 @@ const IA=(()=>{
   const more=()=>{if(!st.loading&&!st.done)run(st.q,st.page+1)};
 
   /* ----- songs / library ----- */
-  async function persist(it,r,t){const key='ia:'+it.id+'/'+t.name;let s=[...S.songs.values()].find(x=>x.key===key);if(s)return s;
-    s={...SONG_DEFAULTS,id:uid(),key,title:t.title,artist:t.artist,album:t.album,track:t.track,year:r.year||'',dur:t.dur,added:Date.now(),cover:null,coverUrl:cov(it.id),url:t.url,src:'Internet Archive',iaId:it.id,license:r.lic.label,licenseUrl:r.lic.url,page:r.page,size:t.size};
+  async function persist(it,r,t,sq){const key='ia:'+it.id+'/'+t.name;sq=sq||st.q;let s=[...S.songs.values()].find(x=>x.key===key);if(s)return s;
+    s={...SONG_DEFAULTS,id:uid(),key,title:t.title,artist:t.artist,album:t.album,track:t.track,year:r.year||'',dur:t.dur,added:Date.now(),cover:null,coverUrl:cov(it.id),url:t.url,src:'Internet Archive',iaId:it.id,license:r.lic.label,licenseUrl:r.lic.url,page:r.page,size:t.size,sq:(sq||'').trim(),subj:it.subj||[]};
     S.songs.set(s.id,s);dirtyLib();await dbPut('songs',s);return s}
   async function load(it){const o=st.open[it.id]||(st.open[it.id]={});if(o.r||o.loading)return o;o.loading=true;o.err='';paint();
     try{const r=await meta(it.id);if(r.err)o.err=r.err;else o.r=r}catch(e){o.err=navigator.onLine?'Couldn’t load this item’s files.':'You’re offline.'}o.loading=false;paint();return o}
@@ -79,6 +81,24 @@ const IA=(()=>{
       closeSheet();
       if(a==='new'){const r=await form('New playlist',[{k:'name',label:'Name',value:it.title}],'Create');if(r&&r.name){const p=await newPlaylist(r.name,ids);toast(`Created ${p.name} with ${ids.length} songs`);render()}}
       else if(a.startsWith('p:')){const p=S.pl.find(x=>x.id===a.slice(2));if(!p)return;const add=ids.filter(i=>!p.ids.includes(i));p.ids.push(...add);await savePl(p);toast(add.length?`Added ${add.length} to ${p.name}`:'Already in '+p.name);render()}})}
+
+  /* ----- similar songs (used when the queue ends) ----- */
+  const shuf2=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+  async function similar(cur,exclude){
+    const seeds=[];if(cur){if(cur.sq)seeds.push(cur.sq);(cur.subj||[]).forEach(s=>seeds.push(s));if(cur.artist&&cur.artist!=='Unknown artist')seeds.push(cur.artist)}
+    if(st.q.trim().length>=MINLEN)seeds.push(st.q);
+    const pool=[...new Set(seeds.map(s=>s.trim()).filter(s=>s.length>=MINLEN))];if(!pool.length)return[];
+    const out=[],used=new Set(cur&&cur.iaId?[cur.iaId]:[]);
+    for(const q of shuf2(pool).slice(0,3)){
+      for(const pg of [1+Math.floor(Math.random()*3),1]){
+        let items;try{items=toItems(await searchRaw(q,pg,null))}catch(e){items=[]}
+        for(const it of shuf2(items.filter(x=>!used.has(x.id))).slice(0,4)){
+          used.add(it.id);let r;try{r=await meta(it.id)}catch(e){continue}if(!r||r.err)continue;
+          for(const t of shuf2(r.tracks).slice(0,4)){const s=await persist(it,r,t,q);if(!exclude.has(s.id)&&s.id!==S.cur)out.push(s.id)}
+          if(out.length>=10)break}
+        if(out.length>=10)break}
+      if(out.length>=10)break}
+    return shuf2(out).slice(0,14)}
 
   /* ----- view ----- */
   const fmtD=s=>s?fmt(s):'';
@@ -103,4 +123,4 @@ const IA=(()=>{
     if(k==='toggle'){const it=item(id);if(!it)return;const x=st.open[id]||(st.open[id]={});x.show=!x.show;paint();if(x.show)load(it)}
     else if(k==='play')playTrack(id,+i);else if(k==='add')addTrack(id,+i);else if(k==='playall')playAll(id);else if(k==='addall')addAll(id);
     else if(k==='more')more();else if(k==='retry')run(st.q,st.page>1&&!st.err?st.page:1)}
-  return{html,input,click,paint,state:st,tracksFrom,licInfo,query,run}})();
+  return{similar,html,input,click,paint,state:st,tracksFrom,licInfo,query,run}})();

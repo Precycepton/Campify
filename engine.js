@@ -50,10 +50,18 @@ function next(auto){const q=S.q;if(!q.order.length)return;
   if(auto&&sleepEot){sleepEot=false;S.sleep=null;pauseAll();toast('Sleep timer: paused');ui();return}
   let p=q.pos+1;
   if(p>=q.order.length){
-    if(S.repeat===1||!auto){if(S.shuffle)buildOrder(null);p=0}
-    else if(S.autoplay&&autoFill()){p=q.pos+1}
+    if(S.repeat===1){if(S.shuffle)buildOrder(null);p=0}
+    else if(S.autoplay){const cs=S.songs.get(S.cur);if(!(cs&&cs.url)&&autoFill()){p=q.pos+1}else{suggestNext(auto);return}}
+    else if(!auto){if(S.shuffle)buildOrder(null);p=0}
     else{pauseAll();D().currentTime=0;ui();return}}
   playAt(p)}
+let sugBusy=false;
+async function suggestNext(auto){if(sugBusy)return;sugBusy=true;const q=S.q,cur=S.songs.get(S.cur);let ids=[];
+  try{if(typeof IA!=='undefined'&&navigator.onLine){toast('Finding similar songs\u2026');ids=await IA.similar(cur,new Set(q.order))}}catch(e){}
+  sugBusy=false;
+  if(ids.length){const start=q.order.length;q.order.push(...ids);q.base.push(...ids);q.ctx='Similar songs';playAt(start);return}
+  if(autoFill()){playAt(q.pos+1);return}
+  if(auto){pauseAll();D().currentTime=0;ui()}else{if(S.shuffle)buildOrder(null);playAt(0)}}
 function prev(){const q=S.q;if(!q.order.length)return;if(D().currentTime>3){D().currentTime=0;return}
   if(q.pos>0)return playAt(q.pos-1);if(S.repeat===1)return playAt(q.order.length-1);D().currentTime=0}
 function toggleShuffle(){S.shuffle=!S.shuffle;const q=S.q;

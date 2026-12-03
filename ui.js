@@ -140,7 +140,7 @@ function vSettings(){const sl=S.sleep?(S.sleep.eot?'End of song':Math.max(1,Math
    <div class="sr col"><div style="display:flex;justify-content:space-between"><div>Crossfade<small>Blend the end of one song into the next.</small></div><b id="xfv">${S.xf?S.xf+' s':'Off'}</b></div><input type="range" min="0" max="12" step="1" value="${S.xf}" data-rng="xf" style="--p:${S.xf/12*100}%"></div>
    <div class="sr"><div>Playback speed</div><div class="ctl"><button class="btn ghost sm" data-c="speed">${S.speed}×</button></div></div>
    <div class="sr"><div>Sleep timer<small>Fades out and pauses.</small></div><div class="ctl"><button class="btn ghost sm" data-c="sleep">${sl}</button></div></div>
-   <div class="sr"><div>Autoplay<small>When the queue ends, keep playing similar songs from your library.</small></div>${sw('autoplay',S.autoplay)}</div>
+   <div class="sr"><div>Autoplay<small>When the queue ends, keep playing similar songs (from your library, or the Internet Archive for streamed tracks).</small></div>${sw('autoplay',S.autoplay)}</div>
    <div class="sr"><div>Normalize volume<small>Evens out loud and quiet songs.</small></div>${sw('norm',S.norm)}</div></div>
   <h2 id="eqh">Equalizer</h2><div class="set">
    <div class="sr"><div>Enable equalizer<small>Uses the browser audio engine. If background playback ever acts up, turn it off.</small></div>${sw('eqOn',S.eqOn)}</div>
