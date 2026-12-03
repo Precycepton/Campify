@@ -111,8 +111,8 @@ function vArtist(name){const a=lib().artists.get(name);if(!a)return vColl(null);
   <div class="acts"><button class="play big" data-c="aplay" data-n="${esc(a.name)}">${ic('play')}</button><button class="ib" data-c="ashuffle" data-n="${esc(a.name)}" style="font-size:26px">${ic('shuffle')}</button></div></div></div>`)+
   `<section><h2>Popular</h2>${songRows(pop,{ctx:a.name,num:true})}</section>`+(albums.length?shelf('Albums',albums.map(albumCard).join('')):'')+`<section><h2>All songs</h2>${songRows(sorted(songs,'title').map(s=>s.id),{ctx:a.name,num:true})}</section>`}
 function vPlaylists(){return vLibrary('playlists')}
-function vSearch(){return mobTop()+`<div class="top"><h1 class="gt">Search</h1></div><div class="sbox">${ic('search')}<input id="q" type="search" placeholder="${S.smode==='ia'?'Search free music on the Internet Archive':'Songs, artists, albums, playlists'}" value="${esc(S.query)}" autocomplete="off" enterkeyhint="search"></div><div class="chips smode"><button class="chip${S.smode==='ia'?'':' on'}" data-smode="lib">My library</button><button class="chip${S.smode==='ia'?' on':''}" data-smode="ia">Internet Archive</button></div><div id="results">${results()}</div>`}
-function results(){if(S.smode==='ia'&&typeof IA!=='undefined')return IA.html();const q=S.query.trim().toLowerCase(),L=lib();
+function vSearch(){return mobTop()+`<div class="top"><h1 class="gt">Search</h1></div><div class="sbox">${ic('search')}<input id="q" type="search" placeholder="Search free music on the Internet Archive" value="${esc(S.query)}" autocomplete="off" enterkeyhint="search"></div><div id="results">${results()}</div>`}
+function results(){if(typeof IA!=='undefined')return IA.html();const q=S.query.trim().toLowerCase(),L=lib();
   if(!q){const rs=lsGet('auralis-rs',[]),gs=[...L.genres.values()].sort((a,b)=>b.ids.length-a.ids.length);
     return (rs.length?`<section><div class="sech"><h2>Recent searches</h2><button data-c="clearrs">Clear</button></div><div class="chips" style="flex-wrap:wrap">${rs.map(r=>`<button class="chip" data-rs="${esc(r)}">${esc(r)}</button>`).join('')}</div></section>`:'')+
       (gs.length?`<h2>Browse genres</h2><div class="genres">${gs.map(g=>`<button class="gtile" style="--h:${hue(g.name)}" data-go="genre/${enc(g.name)}">${esc(g.name)}<small>${g.ids.length} songs</small></button>`).join('')}</div>`:`<p class="hint">Search your whole library by title, artist, album or genre.</p>`)}
@@ -234,6 +234,10 @@ function leaveNP(){if(npOpen){hideNP();if(history.state&&history.state.np)histor
 /* ---------- data ops ---------- */
 async function toggleFav(id){const s=S.songs.get(id);if(!s)return;s.fav=!s.fav;await dbPut('songs',s);ui();const r=S.route;if(r.n==='c'&&r.id==='fav'){}render()}
 async function newPlaylist(name,ids=[]){const p={id:uid(),name,desc:'',ids:[...ids],created:Date.now()};S.pl.push(p);await dbPut('playlists',p);renderSide();return p}
+async function syncLocal(){const ids=[...S.songs.values()].filter(s=>!s.url).sort((a,b)=>(a.added||0)-(b.added||0)).map(s=>s.id);
+  let p=S.pl.find(x=>x.local);if(!p){if(!ids.length)return;p=await newPlaylist('Local files',[]);p.local=true;p.desc='Your imported MP3 files';await dbPut('playlists',p)}
+  const set=new Set(ids),keep=p.ids.filter(i=>set.has(i)),add=ids.filter(i=>!keep.includes(i)),n=[...keep,...add];
+  if(n.length!==p.ids.length||n.some((x,i)=>x!==p.ids[i])){p.ids=n;await savePl(p)}}
 async function savePl(p){await dbPut('playlists',p);renderSide()}
 async function addToPl(pid,sid){const p=S.pl.find(x=>x.id===pid);if(!p)return;if(p.ids.includes(sid)){toast('Already in '+p.name);return}p.ids.push(sid);await savePl(p);toast('Added to '+p.name);render()}
 async function deleteSong(id){
@@ -259,7 +263,7 @@ function songMenu(id,ctx){const s=S.songs.get(id);if(!s)return;const pid=ctx&&ct
     else if(a==='artist'){leaveNP();go('artist/'+enc(mainArtist(s)))}
     else if(a==='album'){leaveNP();go('album/'+enc(s.album+'\u0001'+mainArtist(s)))}
     else if(a==='lyrics')editLyrics(id);
-    else if(a==='rm'){p.ids=p.ids.filter(x=>x!==id);await savePl(p);render()}
+    else if(a==='rm'){if(p.local){toast('Local files can only be removed by deleting them');return}p.ids=p.ids.filter(x=>x!==id);await savePl(p);render()}
     else if(a==='up'||a==='down'){const i=p.ids.indexOf(id),j=a==='up'?i-1:i+1;if(j>=0&&j<p.ids.length){[p.ids[i],p.ids[j]]=[p.ids[j],p.ids[i]];await savePl(p);render()}}
     else if(a==='edit')editSong(id);
     else if(a==='del'&&await confirmBox('Delete song?',`"${s.title}" will be removed from this device.`,'Delete'))deleteSong(id)})}
@@ -301,6 +305,7 @@ function plMenu(){const p=S.pl.find(x=>x.id===S.route.id);if(!p)return;
     else if(a==='ren'){const r=await form('Rename playlist',[{k:'name',label:'Name',value:p.name}]);if(r&&r.name){p.name=r.name;await savePl(p);render()}}
     else if(a==='desc'){const r=await form('Description',[{k:'desc',label:'Description',value:p.desc||''}]);if(r){p.desc=r.desc;await savePl(p);render()}}
     else if(a==='sort')optSheet('Sort by',[['title','Title'],['artist','Artist'],['recent','Date added (newest)'],['plays','Most played']],'',async k=>{const ss=sorted(p.ids.map(i=>S.songs.get(i)).filter(Boolean),k);p.ids=ss.map(s=>s.id);await savePl(p);render()});
+    else if(a==='del'&&p.local&&p.ids.length){toast('Delete all the local files first to remove this playlist')}
     else if(a==='del'&&await confirmBox('Delete playlist?',`"${p.name}" will be deleted. Your songs stay in the library.`,'Delete')){await dbDel('playlists',p.id);S.pl=S.pl.filter(x=>x.id!==p.id);renderSide();go('library/playlists')}})}
 
 /* ---------- import playlists (CSV / JSON) ---------- */
@@ -394,7 +399,7 @@ async function ctl(c,el){
       decks.forEach((_,i)=>clearDeck(i));await txDone(['songs','blobs','playlists','meta'],t=>['songs','blobs','playlists','meta'].forEach(n=>t.objectStore(n).clear()));location.reload()}break;
   }}
 document.addEventListener('input',e=>{const t=e.target;
-  if(t.id==='q'){S.query=t.value;if(S.smode==='ia'&&typeof IA!=='undefined')IA.input(t.value);else $('#results').innerHTML=results()}
+  if(t.id==='q'){S.query=t.value;if(typeof IA!=='undefined')IA.input(t.value);else $('#results').innerHTML=results()}
   else if(t.id==='pq'){}
   else if(t.classList.contains('seek')){const d=D().duration;if(d)D().currentTime=t.value/1000*d;$$('.seek').forEach(r=>{r.value=t.value;r.style.setProperty('--p',t.value/10+'%')})}
   else if(t.classList.contains('vol')){S.vol=t.value/100;if(!xfading)applyVol(D());$$('.vol').forEach(v=>{v.value=t.value;v.style.setProperty('--p',t.value+'%')});savePrefs()}
@@ -439,6 +444,7 @@ setInterval(()=>{if(S.sleep&&!S.sleep.eot)ui()},30000);
     if(pref){PREF_KEYS.forEach(k=>{if(pref[k]!==undefined)S[k]=pref[k]});if(!S.eq||!Array.isArray(S.eq.g))S.eq={preset:'Flat',g:Array(10).fill(0)};
       const q=pref.q;if(q&&q.order&&q.order.length&&q.order.every(i=>S.songs.has(i))&&(q.base||[]).every(i=>S.songs.has(i))){S.q=q;S.cur=q.order[q.pos]||null;if(S.cur)S.resume={id:S.cur,t:pref.t||0};else S.q.pos=-1}}
   }catch(e){toast('Storage unavailable in this browser mode')}
+  S.smode='ia';try{await syncLocal()}catch(e){}
   if(!S.wmig2){S.wmig2=1;S.wblur=0;S.wdim=20}if(!S.wmig){S.wmig=1;if(S.wall!=='custom')S.wall='online'}if(S.wall==='custom'&&!Wall.has)S.wall='online';if(!['online','moon','mountains','city','clouds','custom'].includes(S.wall))S.wall='online';if(!Array.isArray(S.wcats)||!S.wcats.length)S.wcats=['city'];
   applyVol(D());decks.forEach(prepDeck);FX.size();Wall.render();applyTheme();
   route();ui();if(S.cur){const s=S.songs.get(S.cur);updateMeta(s);applyAmbient(s)}

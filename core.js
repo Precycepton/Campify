@@ -159,7 +159,7 @@ async function importFiles(list){
       S.songs.set(s.id,s);have.add(key);n++;
     }catch(e){bad++;if(e&&e.name==='QuotaExceededError'){toast('Device storage is full');break}}
   }
-  dirtyLib();
+  dirtyLib();try{if(typeof syncLocal==='function')await syncLocal()}catch(e){}
   const skipped=all.length-files.length;
   toast(`Added ${n} song${n===1?'':'s'}${dup?` · ${dup} duplicate${dup===1?'':'s'}`:''}${skipped?` · ${skipped} non-MP3 skipped`:''}${bad?` · ${bad} failed`:''}`);
   render();renderSide();
