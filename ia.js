@@ -2,7 +2,7 @@
 /* Internet Archive music search (public APIs, frontend only). Only items with a Creative Commons / public-domain licence are shown. */
 const IA=(()=>{
   const API='https://archive.org',ROWS=20,MINLEN=2;
-  const st={q:'',items:[],num:0,page:0,loading:false,err:'',done:false,open:{}};
+  const st={sort:'popular',q:'',items:[],num:0,page:0,loading:false,err:'',done:false,open:{}};
   const memS=new Map(),memM=new Map();let tok=0,ctl=null,deb=0;
   const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   async function getJSON(url,signal,ms=12000){
@@ -43,10 +43,10 @@ const IA=(()=>{
     try{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);const r=await fetch(url,{method:'HEAD',signal:c.signal});clearTimeout(t);return r.status<400}catch(e){return true}}
 
   /* ----- search ----- */
-  async function searchRaw(q,page,signal){const key=q.trim().toLowerCase()+'|'+page;let d=memS.get(key);if(d)return d;
-    const u=`${API}/advancedsearch.php?q=${encodeURIComponent(query(q))}&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=licenseurl&fl[]=year&fl[]=subject&fl[]=downloads&rows=${ROWS}&page=${page}&output=json`;
+  async function searchRaw(q,page,signal){const key=q.trim().toLowerCase()+'|'+page+'|'+st.sort;let d=memS.get(key);if(d)return d;
+    const u=`${API}/advancedsearch.php?q=${encodeURIComponent(query(q))}&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=licenseurl&fl[]=year&fl[]=subject&fl[]=downloads&rows=${ROWS}&page=${page}${st.sort==='popular'?'&sort[]='+encodeURIComponent('downloads desc'):''}&output=json`;
     const j=await getJSON(u,signal);if(!j||!j.response)throw new Error('bad response');d=j.response;memS.set(key,d);return d}
-  const toItems=d=>(d.docs||[]).map(x=>({id:x.identifier,title:arr(x.title)||x.identifier,creator:arr(x.creator),lic:licInfo(x.licenseurl),year:arr(x.year),subj:[].concat(x.subject||[]).map(String).slice(0,3)})).filter(x=>x.id&&x.lic);
+  const toItems=d=>(d.docs||[]).map(x=>({id:x.identifier,title:arr(x.title)||x.identifier,creator:arr(x.creator),lic:licInfo(x.licenseurl),year:arr(x.year),dl:+x.downloads||0,subj:[].concat(x.subject||[]).map(String).slice(0,3)})).filter(x=>x.id&&x.lic);
   async function run(q,page){
     const my=++tok;if(ctl)ctl.abort();ctl=new AbortController();
     if(q.trim().length<MINLEN){Object.assign(st,{items:[],num:0,page:0,loading:false,err:'',done:false});paint();return}
@@ -102,9 +102,10 @@ const IA=(()=>{
 
   /* ----- view ----- */
   const fmtD=s=>s?fmt(s):'';
+  const kfmt=n=>n>=1e6?(n/1e6).toFixed(1).replace('.0','')+'M':n>=1e3?(n/1e3).toFixed(n>=1e4?0:1).replace('.0','')+'K':String(n);
   function html(){
     if(st.q.trim().length<MINLEN)return `<div class="iab"><p class="hint">Search free, legally shareable music on the Internet Archive. Only Creative Commons and public-domain recordings are shown.</p></div>`;
-    let o='';
+    let o=`<div class="chips smode"><button class="chip${st.sort==='popular'?' on':''}" data-ia="sort:popular">Most popular</button><button class="chip${st.sort==='popular'?'':' on'}" data-ia="sort:match">Best match</button></div>`;
     if(st.err)o+=`<div class="iaerr">${esc(st.err)}<button class="btn ghost sm" data-ia="retry">Retry</button></div>`;
     if(!st.items.length&&st.loading)o+=`<div class="iaload"><i class="spin"></i>Searching the Internet Archive…</div>`;
     else if(!st.items.length&&!st.err)o+=`<p class="hint">No freely licensed recordings found for “${esc(st.q)}”. Try different keywords or an artist name.</p>`;
@@ -114,7 +115,7 @@ const IA=(()=>{
         else if(x.err)body=`<div class="iaerr sm">${esc(x.err)}</div>`;
         else if(x.r)body=`<div class="iatools"><button class="btn sm" data-ia="playall:${it.id}">${ic('play')}Play all</button><button class="btn ghost sm" data-ia="addall:${it.id}">${ic('plus')}Add all to playlist</button><a class="iapage" href="${x.r.page}" target="_blank" rel="noopener">View on archive.org</a></div>`+
           x.r.tracks.map((t,i)=>`<div class="iat"><button class="ib" data-ia="play:${it.id}:${i}" aria-label="Play ${esc(t.title)}">${ic('play')}</button><div class="meta"><div class="t">${esc(t.title)}</div><div class="a">${esc(t.artist)}${t.album&&t.album!==it.title?' · '+esc(t.album):''}</div></div><span class="rdur">${fmtD(t.dur)}</span><button class="ib" data-ia="add:${it.id}:${i}" aria-label="Add to playlist">${ic('plus')}</button></div>`).join('')}
-      return `<div class="iai${open?' open':''}"><button class="iah" data-ia="toggle:${it.id}"><div class="thw"><div class="th" style="--h:${hue(it.title)}"><span>${esc((it.title[0]||'♪').toUpperCase())}</span><img src="${cov(it.id)}" alt="" loading="lazy" decoding="async" onerror="this.remove()"></div></div><div class="meta"><div class="t">${esc(it.title)}</div><div class="a">${esc(it.creator||'Unknown artist')}${it.year?' · '+esc(it.year):''}</div></div><span class="lic">${esc(it.lic.label)}</span><i class="chev">${ic('down')}</i></button>${body}</div>`}).join('');
+      return `<div class="iai${open?' open':''}"><button class="iah" data-ia="toggle:${it.id}"><div class="thw"><div class="th" style="--h:${hue(it.title)}"><span>${esc((it.title[0]||'♪').toUpperCase())}</span><img src="${cov(it.id)}" alt="" loading="lazy" decoding="async" onerror="this.remove()"></div></div><div class="meta"><div class="t">${esc(it.title)}</div><div class="a">${esc(it.creator||'Unknown artist')}${it.year?' · '+esc(it.year):''}${it.dl>=100?' · '+kfmt(it.dl)+' downloads':''}</div></div><span class="lic">${esc(it.lic.label)}</span><i class="chev">${ic('down')}</i></button>${body}</div>`}).join('');
     if(st.loading&&st.items.length)o+=`<div class="iaload sm"><i class="spin"></i>Loading more…</div>`;
     else if(!st.done&&st.items.length)o+=`<button class="btn ghost" style="margin:10px auto;display:block" data-ia="more">Show more results</button>`;
     return o+`<p class="hint sm">Results come from archive.org. Streaming only — these tracks aren’t saved for offline use.</p>`}
@@ -122,5 +123,6 @@ const IA=(()=>{
   function click(a){const [k,id,i]=a.split(':');
     if(k==='toggle'){const it=item(id);if(!it)return;const x=st.open[id]||(st.open[id]={});x.show=!x.show;paint();if(x.show)load(it)}
     else if(k==='play')playTrack(id,+i);else if(k==='add')addTrack(id,+i);else if(k==='playall')playAll(id);else if(k==='addall')addAll(id);
+    else if(k==='sort'){if(st.sort!==id){st.sort=id;run(st.q,1)}}
     else if(k==='more')more();else if(k==='retry')run(st.q,st.page>1&&!st.err?st.page:1)}
   return{similar,html,input,click,paint,state:st,tracksFrom,licInfo,query,run}})();
