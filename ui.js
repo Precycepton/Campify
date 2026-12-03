@@ -213,7 +213,7 @@ function parseLyrics(txt){const lines=[];let timed=0;
     if(ts.length){timed++;ts.forEach(m=>lines.push({t:+m[1]*60+ +m[2],text}))}else if(!/^\[(ar|ti|al|by|offset|length):/i.test(raw.trim()))lines.push({t:null,text:raw.trim()})}
   const synced=timed>=2;if(synced)return{lines:lines.filter(l=>l.t!=null).sort((a,b)=>a.t-b.t),synced};return{lines:lines.map(l=>({t:null,text:l.text})),synced:false}}
 function renderLyrics(){const el=$('#lyr'),s=S.songs.get(S.cur);if(!s){el.innerHTML='';return}
-  if(!s.lyrics){lyr={id:s.id,lines:[],synced:false,idx:-1};el.className='lyr plain';el.innerHTML=`<div class="empty" style="margin-top:20px"><div class="big">${ic('lyrics')}</div><p>No lyrics for this song.</p><button class="btn" data-c="editlyrics">${ic('plus')}Add lyrics</button></div>`;return}
+  if(!s.lyrics){lyr={id:s.id,lines:[],synced:false,idx:-1};el.className='lyr plain';el.innerHTML=`<div class="empty" style="margin-top:20px"><div class="big">${ic('lyrics')}</div><p>No lyrics for this song.</p>${s.url?'':`<button class="btn" data-c="editlyrics">${ic('plus')}Add lyrics</button>`}</div>`;return}
   const p=parseLyrics(s.lyrics);lyr={id:s.id,lines:p.lines,synced:p.synced,idx:-1};el.className='lyr'+(p.synced?'':' plain');
   el.innerHTML=p.lines.map((l,i)=>`<p data-i="${i}"${p.synced?` data-t="${l.t}"`:''}>${esc(l.text)||'&nbsp;'}</p>`).join('');if(p.synced)lyricTick(D().currentTime,true)}
 function lyricTick(t,force){let i=-1;for(let k=0;k<lyr.lines.length;k++){if(lyr.lines[k].t<=t+.25)i=k;else break}
@@ -258,9 +258,9 @@ function songMenu(id,ctx){const s=S.songs.get(id);if(!s)return;const pid=ctx&&ct
   <button data-a="next">${ic('playnext')}Play next</button><button data-a="queue">${ic('queue')}Add to queue</button><button data-a="addpl">${ic('plus')}Add to playlist</button>
   <button data-a="fav">${ic(s.fav?'heartf':'heart')}${s.fav?'Remove from Liked Songs':'Add to Liked Songs'}</button>
   ${s.noArtist?'':`<button data-a="artist">${ic('person')}Go to artist</button>`}${s.album?`<button data-a="album">${ic('album')}Go to album</button>`:''}
-  <button data-a="lyrics">${ic('lyrics')}${s.lyrics?'Edit lyrics':'Add lyrics'}</button>
+  ${s.url?'':`<button data-a="lyrics">${ic('lyrics')}${s.lyrics?'Edit lyrics':'Add lyrics'}</button>`}
   ${p?`<button data-a="up">${ic('up')}Move up</button><button data-a="down">${ic('down')}Move down</button><button data-a="rm">${ic('x')}Remove from this playlist</button>`:''}
-  <button data-a="edit">${ic('edit')}Edit info &amp; cover</button><button class="danger" data-a="del">${ic('trash')}Delete from library</button>`,async a=>{
+  ${s.url?'':`<button data-a="edit">${ic('edit')}Edit info &amp; cover</button>`}<button class="danger" data-a="del">${ic('trash')}${s.url?'Remove from library':'Delete from library'}</button>`,async a=>{
     closeSheet();
     if(a==='next')enqueue(id,true);else if(a==='queue')enqueue(id,false);else if(a==='addpl')pickPlaylist(id);else if(a==='fav')toggleFav(id);
     else if(a==='artist'){leaveNP();go('artist/'+enc(mainArtist(s)))}
@@ -270,7 +270,7 @@ function songMenu(id,ctx){const s=S.songs.get(id);if(!s)return;const pid=ctx&&ct
     else if(a==='up'||a==='down'){const i=p.ids.indexOf(id),j=a==='up'?i-1:i+1;if(j>=0&&j<p.ids.length){[p.ids[i],p.ids[j]]=[p.ids[j],p.ids[i]];await savePl(p);render()}}
     else if(a==='edit')editSong(id);
     else if(a==='del'&&await confirmBox('Delete song?',`"${s.title}" will be removed from this device.`,'Delete'))deleteSong(id)})}
-async function editSong(id){const s=S.songs.get(id);
+async function editSong(id){const s=S.songs.get(id);if(!s||s.url){toast('Internet Archive songs can\u2019t be edited');return}
   sheet(`<h3>Edit info</h3><label class="fld">Title<input name="title" value="${esc(s.title)}"></label><label class="fld">Artist<input name="artist" value="${esc(s.noArtist?'':s.artist)}"></label><div class="row2"><label class="fld">Album<input name="album" value="${esc(s.album)}"></label><label class="fld">Genre<input name="genre" value="${esc(s.genre)}"></label></div><div class="row2"><label class="fld">Year<input name="year" value="${esc(s.year)}" inputmode="numeric"></label><label class="fld">Track #<input name="track" value="${s.track||''}" inputmode="numeric"></label></div>
   <div class="btns" style="justify-content:space-between"><div style="display:flex;gap:8px"><button class="btn ghost sm" data-a="cover">${ic('image')}Change cover</button>${s.cover?`<button class="btn ghost sm" data-a="nocover">Remove cover</button>`:''}</div><div style="display:flex;gap:8px"><button class="btn ghost" data-a="cancel">Cancel</button><button class="btn" data-a="ok">Save</button></div></div>`,async a=>{
     if(a==='cover'){imgTarget=id;closeSheet();$('#img').click();return}
@@ -280,7 +280,7 @@ async function editSong(id){const s=S.songs.get(id);
 let imgTarget=null;
 $('#img').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';const s=S.songs.get(imgTarget);if(!f||!s)return;
   s.cover=await shrinkImage(f);const u=covers.get(s.id);if(u){URL.revokeObjectURL(u);covers.delete(s.id)}tints.delete(s.id);$$('.u-thumb').forEach(x=>delete x.dataset.sid);await saveSong(s);applyAmbient(s);toast('Cover updated')});
-async function editLyrics(id){const s=S.songs.get(id);
+async function editLyrics(id){const s=S.songs.get(id);if(!s||s.url){toast('Internet Archive songs can\u2019t be edited');return}
   sheet(`<h3>Lyrics</h3><p>Paste plain lyrics, or synced lyrics in LRC format like <b>[01:23.45] line</b>.</p><textarea class="ta" id="lyt" placeholder="Paste lyrics here">${esc(s.lyrics)}</textarea><div class="btns" style="justify-content:space-between"><button class="btn ghost sm" data-a="file">${ic('upload')}Load .lrc / .txt</button><div style="display:flex;gap:8px"><button class="btn ghost" data-a="cancel">Cancel</button><button class="btn" data-a="ok">Save</button></div></div>`,async a=>{
     if(a==='file'){lrcTarget=id;$('#lrc').click();return}
     closeSheet();if(a==='ok'){s.lyrics=$('#lyt').value.trim();await saveSong(s);lyr.id=null;npChanged()}})}
