@@ -161,7 +161,7 @@ function vSettings(){const sl=S.sleep?(S.sleep.eot?'End of song':Math.max(1,Math
    <div class="sr"><div>Visualizer<small>Live spectrum on the Now Playing screen.</small></div>${sw('viz',S.viz)}</div></div>
   <h2>Library &amp; data</h2><div class="set">
    <div class="sr"><div>Add music<small>MP3 files only for now.</small></div><div class="ctl"><button class="btn sm" data-c="import">${ic('plus')}Add</button></div></div>
-   <div class="sr"><div>Import playlist<small>From a CSV (Exportify, TuneMyMusic) or an Auralis backup. Matches songs already in your library.</small></div><div class="ctl"><button class="btn ghost sm" data-c="importcsv">${ic('upload')}Import</button></div></div>
+   <div class="sr"><div>Import playlist<small>From a CSV (Exportify, TuneMyMusic) or an Auralis backup. Matches songs already in your library.</small></div><div class="ctl"><button class="btn ghost sm" data-c="spimport">Spotify link</button><button class="btn ghost sm" data-c="importcsv">${ic('upload')}CSV</button></div></div>
    <div class="sr"><div>Export playlists<small>Saves playlists and likes as a backup file.</small></div><div class="ctl"><button class="btn ghost sm" data-c="exportpl">${ic('install')}Export</button></div></div>
    <div class="sr"><div>Storage<small id="stor">Checking…</small></div></div>
    ${deferredInstall?`<div class="sr"><div>Install Auralis</div><div class="ctl"><button class="btn sm" data-c="install">${ic('install')}Install</button></div></div>`:''}
@@ -386,7 +386,8 @@ async function ctl(c,el){
     case'wallpick':$('#wallf').click();break;
     case'import':$('#file').click();break;case'importcsv':$('#csv').click();break;case'exportpl':exportPlaylists();break;
     case'install':if(deferredInstall){deferredInstall.prompt();deferredInstall=null;render()}break;
-    case'create':sheet(`<h3>Create</h3><button data-a="pl">${ic('queue')}New playlist</button><button data-a="mp3">${ic('plus')}Add MP3 files</button><button data-a="csv">${ic('upload')}Import playlist (CSV / backup)</button>`,a=>{closeSheet();if(a==='pl')createPlaylistFlow();else if(a==='mp3')$('#file').click();else $('#csv').click()});break;
+    case'create':sheet(`<h3>Create</h3><button data-a="pl">${ic('queue')}New playlist</button><button data-a="mp3">${ic('plus')}Add MP3 files</button><button data-a="sp">${ic('upload')}Import Spotify playlist</button><button data-a="csv">${ic('upload')}Import playlist (CSV / backup)</button>`,a=>{closeSheet();if(a==='sp'){SP.open();return}if(a==='pl')createPlaylistFlow();else if(a==='mp3')$('#file').click();else $('#csv').click()});break;
+    case'spimport':SP.open();break;
     case'newpl':createPlaylistFlow();break;
     case'viewtog':S.view=S.view==='grid'?'list':'grid';savePrefs();render();break;
     case'shuffleall':shuffleStart([...S.songs.keys()],'Library');break;

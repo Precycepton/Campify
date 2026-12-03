@@ -1,0 +1,84 @@
+'use strict';
+/* Import a public Spotify playlist: read the track list from the link, then find each song on the Internet Archive (strict pass, then a broader pass). */
+const SP=(()=>{
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  const idOf=u=>{const m=String(u||'').match(/playlist[\/:]([A-Za-z0-9]{10,32})/);return m?m[1]:null};
+  const norm=s=>String(s||'').toLowerCase().replace(/\(.*?\)|\[.*?\]/g,' ').replace(/\s-\s.*$/,' ').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();
+  const toks=s=>norm(s).split(' ').filter(Boolean);
+  const titleMatch=(a,b)=>{const x=norm(String(a).replace(/^\d+[\s._\-]+/,'')),y=norm(b);if(!x||!y)return false;return x===y||(y.length>=4&&(' '+x+' ').includes(' '+y+' '))};
+  async function text(url,ms=12000){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(url,{signal:c.signal});if(!r.ok)throw new Error('HTTP '+r.status);return await r.text()}finally{clearTimeout(t)}}
+  /* find tracks anywhere in the embed page's JSON */
+  function walk(o,out,d=0){if(!o||typeof o!=='object'||d>14)return;
+    if(Array.isArray(o)){const tr=o.filter(x=>x&&typeof x==='object'&&((x.title&&x.subtitle!==undefined&&/track/.test(String(x.uri||'track')))||(x.name&&Array.isArray(x.artists))||(x.track&&x.track.name)));
+      if(tr.length>=1&&tr.length>=o.length/2)out.push(tr);o.forEach(x=>walk(x,out,d+1));return}
+    Object.values(o).forEach(x=>walk(x,out,d+1))}
+  function parse(html){let data=null;
+    let m=html.match(/<script[^>]*id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);if(m){try{data=JSON.parse(m[1])}catch(e){}}
+    if(!data){m=html.match(/<script[^>]*id="resource"[^>]*>([\s\S]*?)<\/script>/);if(m){try{data=JSON.parse(m[1])}catch(e){try{data=JSON.parse(decodeURIComponent(m[1]))}catch(e2){}}}}
+    if(!data)return null;const out=[];walk(data,out);if(!out.length)return null;out.sort((a,b)=>b.length-a.length);
+    const tracks=out[0].map(x=>{const t=x.track||x;const title=String(t.title||t.name||'').trim(),artist=String(t.subtitle!==undefined?t.subtitle:(t.artists||[]).map(a=>a.name).join(', ')).replace(/ /g,' ').trim();return{title,artist}}).filter(t=>t.title);
+    let name='';(function f(o,d){if(name||!o||typeof o!=='object'||d>8)return;if(o.type==='playlist'||o.entityType==='playlist'||(o.trackList&&(o.name||o.title))){name=String(o.name||o.title||'')}if(!name)Object.values(o).forEach(v=>f(v,d+1))})(data,0);
+    return tracks.length?{name:name.trim(),tracks}:null}
+  async function fetchPlaylist(id){
+    const target=`https://open.spotify.com/embed/playlist/${id}`;
+    const chain=[u=>u,u=>S.wproxy?S.wproxy+(S.wproxy.includes('?')?'&':'?')+'url='+encodeURIComponent(u):null,u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u),u=>'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(u),u=>'https://corsproxy.io/?'+encodeURIComponent(u)];
+    for(const f of chain){const u=f(target);if(!u)continue;try{const r=parse(await text(u));if(r)return r}catch(e){}}
+    return null}
+  function parseList(txt){return txt.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(l=>{const m=l.split(/\s+[-–—]\s+/);return m.length>=2?{title:m[0].trim(),artist:m.slice(1).join(' ').trim()}:{title:l,artist:''}}).slice(0,150)}
+
+  /* ----- matching on the Internet Archive ----- */
+  async function verify(items,title,max){for(const it of items.slice(0,max)){let r;try{r=await IA.meta(it.id)}catch(e){continue}if(!r||r.err)continue;const t=r.tracks.find(x=>titleMatch(x.title,title));if(t)return{it,r,t}}return null}
+  const andq=(field,s)=>{const t=toks(s).slice(0,6).map(IA.esc);return t.length?`${field}:(${t.join(' AND ')})`:''};
+  async function find(tr){
+    const A=andq('creator',tr.artist),T=andq('title',tr.title);let hit=null;
+    try{ // pass 1: strict - creator and title both match, then confirm the track exists in the item
+      if(A&&T){hit=await verify(await IA.lucene(`${A} AND ${T}`),tr.title,4)}
+      // pass 1b: same artist, track title inside the album
+      if(!hit&&A){hit=await verify(await IA.lucene(A),tr.title,5)}
+      if(hit)return{...hit,pass:1};
+      // pass 2: broader - title only (any artist), confirm the track title
+      if(T){hit=await verify(await IA.lucene(`${T} OR ${T.replace(/^title:/,'subject:')}`),tr.title,6);if(hit)return{...hit,pass:2}}
+      // pass 2b: broader still - first words of the title
+      const w=toks(tr.title).slice(0,3);if(w.length>=2&&w.length<toks(tr.title).length){hit=await verify(await IA.lucene(`title:(${w.map(IA.esc).join(' AND ')})`),tr.title,4);if(hit)return{...hit,pass:2}}
+    }catch(e){if(!navigator.onLine)throw e}
+    return null}
+
+  /* ----- UI ----- */
+  let run=null;
+  const q=s=>document.querySelector('#sheet '+s);
+  function stepForm(msg,showPaste,keep){
+    sheet(`<h3>Import Spotify playlist</h3>
+      <p class="hint" style="margin:0 0 10px">Paste your playlist link. <b>Make sure the playlist is public</b> (in Spotify: playlist ⋯ → Make public), or Auralis can’t read it. Auralis then searches the Internet Archive for each song, so only freely licensed recordings will be found.</p>
+      ${msg?`<div class="iaerr sm" style="margin:0 0 10px">${esc(msg)}</div>`:''}
+      <label class="fld">Playlist link<input id="spurl" inputmode="url" autocomplete="off" placeholder="https://open.spotify.com/playlist/…" value="${esc(keep&&keep.url||'')}"></label>
+      ${showPaste?`<label class="fld">Or paste song names (one per line, “Song - Artist”)<textarea id="sptxt" class="ta" style="min-height:130px">${esc(keep&&keep.txt||'')}</textarea></label>`:''}
+      <div class="btns"><button class="btn ghost" data-a="cancel">Cancel</button><button class="btn" data-a="go">Import</button></div>`,async a=>{
+        if(a!=='go'){closeSheet();return}
+        const url=(q('#spurl')||{}).value||'',txt=(q('#sptxt')||{}).value||'';
+        if(txt.trim()){return begin({name:'Spotify import',tracks:parseList(txt)})}
+        const id=idOf(url);if(!id){stepForm('That doesn’t look like a Spotify playlist link. It should look like open.spotify.com/playlist/…',showPaste,{url,txt});return}
+        if(!navigator.onLine){stepForm('You’re offline. Importing needs an internet connection.',showPaste,{url,txt});return}
+        sheet(`<h3>Import Spotify playlist</h3><div class="iaload"><i class="spin"></i>Reading your playlist…</div>`,()=>{});
+        const pl=await fetchPlaylist(id);
+        if(!pl){stepForm('Couldn’t read that playlist. Check that it’s public and the link is right — or paste the song names below instead.',true,{url,txt});return}
+        begin(pl)}) }
+  async function begin(pl){
+    const tracks=pl.tracks,n=tracks.length;if(!n){stepForm('No songs found in that list.',true);return}
+    const job=run={cancel:false};let done=0,found=[],miss=[],idx=0;
+    const draw=cur=>{const bar=q('#spbar'),t=q('#sptxt2');if(bar)bar.style.width=(done/n*100)+'%';if(t)t.textContent=cur||''};
+    sheet(`<h3>Importing “${esc(pl.name||'Spotify playlist')}”</h3><p class="hint" style="margin:0 0 8px"><span id="spcount">0</span> of ${n} checked · <span id="spok">0</span> found</p><div class="mprog" style="position:relative;left:0;right:0;bottom:0;height:6px;margin:6px 0 10px"><i id="spbar" style="width:0%"></i></div><div class="a" id="sptxt2" style="min-height:18px;font-size:12px"></div><div class="btns"><button class="btn ghost" data-a="stop">Cancel</button></div>`,a=>{if(a==='stop'){job.cancel=true;closeSheet();toast('Import cancelled')}},()=>{job.cancel=true});
+    const upd=()=>{const c=q('#spcount'),o=q('#spok');if(c)c.textContent=done;if(o)o.textContent=found.length};
+    const worker=async()=>{while(!job.cancel){const i=idx++;if(i>=n)return;const tr=tracks[i];draw(`${tr.title}${tr.artist?' — '+tr.artist:''}`);
+        let r=null;try{r=await find(tr)}catch(e){}
+        if(r)found[i]={tr,r};else miss[i]=tr;done++;upd();draw();await sleep(150)}};
+    await Promise.all([worker(),worker()]);
+    if(job.cancel)return;
+    const ids=[],seen=new Set();
+    for(let i=0;i<n;i++){const f=found[i];if(!f)continue;const s=await IA.persist(f.r.it,f.r.r,f.r.t,`${tracks[i].title} ${tracks[i].artist}`);if(!seen.has(s.id)){seen.add(s.id);ids.push(s.id)}}
+    const nf=miss.filter(Boolean);
+    if(!ids.length){sheet(`<h3>No songs found</h3><p class="hint">None of the ${n} songs were found on the Internet Archive (only freely licensed music is searched), so no playlist was made.</p><div class="btns"><button class="btn" data-a="done">Close</button></div>`,()=>closeSheet());return}
+    let p=await newPlaylist(pl.name||'Spotify import',ids);render();
+    sheet(`<h3>Playlist created</h3><p class="hint" style="margin:0 0 8px"><b>${esc(p.name)}</b> has ${ids.length} of ${n} songs. ${nf.length} not found.</p>
+      ${nf.length?`<div class="qh">Not found</div><div style="max-height:34vh;overflow:auto">${nf.map(t=>`<div class="a" style="padding:4px 0">${esc(t.title)}${t.artist?' — '+esc(t.artist):''}</div>`).join('')}</div>`:''}
+      <div class="btns"><button class="btn ghost" data-a="done">Close</button><button class="btn" data-a="open">Open playlist</button></div>`,a=>{closeSheet();if(a==='open')go('pl/'+p.id)})}
+  return{open:()=>stepForm('',false),parse,idOf,norm,titleMatch,parseList}})();

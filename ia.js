@@ -82,6 +82,10 @@ const IA=(()=>{
       if(a==='new'){const r=await form('New playlist',[{k:'name',label:'Name',value:it.title}],'Create');if(r&&r.name){const p=await newPlaylist(r.name,ids);toast(`Created ${p.name} with ${ids.length} songs`);render()}}
       else if(a.startsWith('p:')){const p=S.pl.find(x=>x.id===a.slice(2));if(!p)return;const add=ids.filter(i=>!p.ids.includes(i));p.ids.push(...add);await savePl(p);toast(add.length?`Added ${add.length} to ${p.name}`:'Already in '+p.name);render()}})}
 
+  async function lucene(lqs){const key='L|'+lqs;let d=memS.get(key);
+    if(!d){const u=`${API}/advancedsearch.php?q=${encodeURIComponent(`mediatype:audio AND (licenseurl:*creativecommons.org* OR licenseurl:*publicdomain*) AND (${lqs})`)}&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=licenseurl&fl[]=year&fl[]=subject&fl[]=downloads&rows=8&page=1&sort[]=${encodeURIComponent('downloads desc')}&output=json`;
+      const j=await getJSON(u,null);if(!j||!j.response)throw new Error('bad response');d=j.response;memS.set(key,d)}
+    return toItems(d)}
   /* ----- similar songs (used when the queue ends) ----- */
   const shuf2=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
   async function similar(cur,exclude){
@@ -125,4 +129,4 @@ const IA=(()=>{
     else if(k==='play')playTrack(id,+i);else if(k==='add')addTrack(id,+i);else if(k==='playall')playAll(id);else if(k==='addall')addAll(id);
     else if(k==='sort'){if(st.sort!==id){st.sort=id;run(st.q,1)}}
     else if(k==='more')more();else if(k==='retry')run(st.q,st.page>1&&!st.err?st.page:1)}
-  return{similar,html,input,click,paint,state:st,tracksFrom,licInfo,query,run}})();
+  return{lucene,meta,persist,esc:lq,similar,html,input,click,paint,state:st,tracksFrom,licInfo,query,run}})();
