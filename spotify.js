@@ -43,6 +43,12 @@ const SP=(()=>{
     }catch(e){if(!navigator.onLine)throw e}
     return null}
 
+  function pickCsv(){const i=document.createElement('input');i.type='file';i.accept='.csv,text/csv,text/plain,.txt';
+    i.onchange=async()=>{const f=i.files[0];if(!f)return;const t=await f.text();let tracks=[];
+      if(/\.txt$/i.test(f.name)){tracks=parseList(t)}else{const rows=parseCSV(t);if(rows.length>=2){const hd=rows[0].map(x=>x.toLowerCase().trim()),ti=hd.findIndex(x=>/^(track name|track|title|name|song)$/.test(x)),ai=hd.findIndex(x=>/^(artist name\(s\)|artist name|artists?|artist\(s\))$/.test(x));
+        if(ti>=0)tracks=rows.slice(1).map(r=>({title:(r[ti]||'').trim(),artist:ai>=0?String(r[ai]||'').split(/[;,]/)[0].trim():''})).filter(x=>x.title).slice(0,300)}}
+      if(!tracks.length){stepForm('That file has no song names I can read. Use a CSV with a "Track Name" and "Artist Name" column (Exportify works).',true);return}
+      begin({name:f.name.replace(/\.[^.]+$/,'').replace(/_/g,' '),tracks})};i.click()}
   /* ----- UI ----- */
   let run=null;
   const q=s=>document.querySelector('#sheet '+s);
@@ -52,7 +58,9 @@ const SP=(()=>{
       ${msg?`<div class="iaerr sm" style="margin:0 0 10px">${esc(msg)}</div>`:''}
       <label class="fld">Playlist link<input id="spurl" inputmode="url" autocomplete="off" placeholder="https://open.spotify.com/playlist/…" value="${esc(keep&&keep.url||'')}"></label>
       ${showPaste?`<label class="fld">Or paste song names (one per line, “Song - Artist”)<textarea id="sptxt" class="ta" style="min-height:130px">${esc(keep&&keep.txt||'')}</textarea></label>`:''}
+      <button class="btn ghost sm" data-a="csv" style="margin:2px 0 10px">Upload a CSV instead (Exportify)</button>
       <div class="btns"><button class="btn ghost" data-a="cancel">Cancel</button><button class="btn" data-a="go">Import</button></div>`,async a=>{
+        if(a==='csv'){pickCsv();return}
         if(a!=='go'){closeSheet();return}
         const url=(q('#spurl')||{}).value||'',txt=(q('#sptxt')||{}).value||'';
         if(txt.trim()){return begin({name:'Spotify import',tracks:parseList(txt)})}
@@ -60,7 +68,7 @@ const SP=(()=>{
         if(!navigator.onLine){stepForm('You’re offline. Importing needs an internet connection.',showPaste,{url,txt});return}
         sheet(`<h3>Import Spotify playlist</h3><div class="iaload"><i class="spin"></i>Reading your playlist…</div>`,()=>{});
         const pl=await fetchPlaylist(id);
-        if(!pl){stepForm('Couldn’t read that playlist. Check that it’s public and the link is right — or paste the song names below instead.',true,{url,txt});return}
+        if(!pl){stepForm('Auralis couldn\u2019t read that playlist automatically. Your link is fine \u2014 Spotify blocks direct access from web pages and the free relay sites Auralis uses may be down. Upload an Exportify CSV or paste the song names instead.',true,{url,txt});return}
         begin(pl)}) }
   async function begin(pl){
     const tracks=pl.tracks,n=tracks.length;if(!n){stepForm('No songs found in that list.',true);return}
