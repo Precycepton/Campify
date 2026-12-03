@@ -35,7 +35,7 @@ function vcoll(id){const all=[...S.songs.values()];
   if(id==='discover')return{id,name:'Discover your library',desc:'Songs you haven\'t played yet',ids:shuf(all.filter(s=>!s.plays).map(s=>s.id)).slice(0,60),kind:'Auto playlist',virt:true,icon:'spark'};
   return mixes().find(m=>m.id===id)}
 function coll(r){
-  if(r.n==='pl'){const p=S.pl.find(x=>x.id===r.id);return p&&{...p,kind:'Playlist',pl:p}}
+  if(r.n==='pl'){const p=S.pl.find(x=>x.id===r.id);return p&&{...p,kind:p.local?'On this device':'Playlist',pl:p}}
   if(r.n==='c')return vcoll(r.id);
   if(r.n==='album'){const a=lib().albums.get(r.id);return a&&{id:a.key,name:a.name,ids:a.ids,kind:'Album',artist:a.artist,year:a.year,virt:true}}
   if(r.n==='genre'){const g=lib().genres.get(r.id);return g&&{id:r.id,name:g.name,ids:sorted(g.ids.map(i=>S.songs.get(i)),'recent').map(s=>s.id),kind:'Genre',virt:true}}}
@@ -52,9 +52,9 @@ function row(s,i){return `<div class="row${S.cur===s.id?' playing':''}" data-id=
 const songRows=(ids,o={})=>`<div class="list${o.num?' num':''}" data-ctx="${esc(o.ctx||'Library')}"${o.pl?` data-pl="${o.pl}"`:''}>${ids.map((id,i)=>{const s=S.songs.get(id);return s?row(s,o.num?i:null):''}).join('')}</div>`;
 const card=(go,cv,t,a,cls='')=>`<button class="card ${cls}" data-go="${go}"><div class="cv">${cv}</div><div class="t">${esc(t)}</div><div class="a">${esc(a)}</div></button>`;
 const iconCv=(name,cls='')=>`<div class="th ${cls}" style="--h:${hue(name)}">${ic(cls==='favth'?'heartf':'music')}</div>`;
-const plCv=p=>collCover(p.ids,`<div class="th" style="--h:${hue(p.name)}">${ic('queue')}</div>`);
+const plCv=p=>p.local?`<div class="th localth">${ic('local')}</div>`:collCover(p.ids,`<div class="th" style="--h:${hue(p.name)}">${ic('queue')}</div>`);
 const vCv=c=>c.fav?`<div class="th favth">${ic('heartf')}</div>`:collCover(c.ids,`<div class="th" style="--h:${hue(c.name)}">${ic(c.icon||'music')}</div>`);
-const plCard=p=>card('pl/'+p.id,plCv(p),p.name,`Playlist · ${p.ids.length} song${p.ids.length===1?'':'s'}`);
+const plCard=p=>card('pl/'+p.id,plCv(p),p.name,`${p.local?'On this device':'Playlist'} · ${p.ids.length} song${p.ids.length===1?'':'s'}`);
 const vCard=c=>card('c/'+c.id,vCv(c),c.name,c.desc||c.kind);
 const albumCard=a=>card('album/'+enc(a.key),collCover(a.ids),a.name,`${a.artist}${a.year?' · '+a.year:''}`);
 const artistCard=a=>card('artist/'+enc(a.name),collCover(a.ids,`<div class="th" style="--h:${hue(a.name)}"><span>${esc(a.name[0].toUpperCase())}</span></div>`),a.name,`${a.ids.length} song${a.ids.length===1?'':'s'}`,'rd');
@@ -78,7 +78,7 @@ function vHome(){const all=[...S.songs.values()],h=new Date().getHours(),g=h<5?'
   o+=shelf('Most played',topS.map(songCard).join(''),'c/top');
   const topAr=[...L.artists.values()].map(a=>({...a,pl:a.ids.reduce((x,i)=>x+S.songs.get(i).plays,0)})).sort((a,b)=>b.pl-a.pl||b.ids.length-a.ids.length).slice(0,12);
   o+=shelf('Your artists',topAr.map(artistCard).join(''),'library/artists');
-  o+=shelf('Your playlists',S.pl.map(plCard).join(''),'library/playlists');
+  o+=shelf('Your playlists',S.pl.filter(p=>!p.local).map(plCard).join(''),'library/playlists');
   o+=shelf('Recently imported',imp.slice(0,10).map(songCard).join(''),'library/imported');
   o+=shelf('Discover',[...L.albums.values()].slice(0,14).map(albumCard).join(''),'library/albums');
   return o}
@@ -88,18 +88,18 @@ function vLibrary(tab){const tabs=[['playlists','Playlists'],['albums','Albums']
   if(!all.length&&tab!=='playlists')return o+emptyState();
   const lst=(items,fn)=>S.view==='grid'?`<div class="grid">${items.map(fn[0]).join('')}</div>`:`<div class="list">${items.map(fn[1]).join('')}</div>`;
   const lrow=(go,cv,t,a,rd)=>`<button class="li" data-go="${go}" style="padding:6px 8px"><div class="thw" style="${rd?'border-radius:50%':''}">${cv}</div><div class="meta"><div class="t">${esc(t)}</div><div class="a">${esc(a)}</div></div></button>`;
-  if(tab==='playlists'){const favC=vcoll('fav');o+=lst([favC,...S.pl],[x=>x.fav?vCard(x):plCard(x),x=>x.fav?lrow('c/fav',vCv(x),x.name,`${x.ids.length} songs`):lrow('pl/'+x.id,plCv(x),x.name,`Playlist · ${x.ids.length} songs`)]);
+  if(tab==='playlists'){const favC=vcoll('fav');o+=lst([favC,...S.pl.filter(p=>!p.local)],[x=>x.fav?vCard(x):plCard(x),x=>x.fav?lrow('c/fav',vCv(x),x.name,`${x.ids.length} songs`):lrow('pl/'+x.id,plCv(x),x.name,`Playlist · ${x.ids.length} songs`)]);
     if(!S.pl.length)o+=`<p class="hint">Create a playlist to organize your music.</p>`}
   else if(tab==='albums'){const a=[...L.albums.values()].sort((x,y)=>x.name.localeCompare(y.name));o+=a.length?lst(a,[albumCard,x=>lrow('album/'+enc(x.key),collCover(x.ids),x.name,x.artist)]):`<p class="hint">No albums yet. Album tags are read from your MP3 files.</p>`}
   else if(tab==='artists'){const a=[...L.artists.values()].sort((x,y)=>x.name.localeCompare(y.name));o+=lst(a,[artistCard,x=>lrow('artist/'+enc(x.name),collCover(x.ids,`<div class="th" style="--h:${hue(x.name)}"><span>${esc(x.name[0].toUpperCase())}</span></div>`),x.name,`${x.ids.length} songs`,true)])}
-  else if(tab==='imported'){const ids=sorted(all.filter(s=>!s.url),'recent').map(s=>s.id);o+=songRows(ids,{ctx:'Imported music',num:true})}
+  else if(tab==='imported'){const ids=sorted(all.filter(s=>!s.url),'recent').map(s=>s.id);const lp=S.pl.find(x=>x.local);if(lp)o+=lrow('pl/'+lp.id,plCv(lp),'Local files',`On this device · ${lp.ids.length} song${lp.ids.length===1?'':'s'}`);o+=songRows(ids,{ctx:'Imported music',num:true})}
   else if(tab==='downloaded'){const ids=sorted(all.filter(s=>s.dl),'recent').map(s=>s.id);o+=ids.length?songRows(ids,{ctx:'Downloaded music',num:true}):`<p class="hint">Songs you save with the download button on the player show up here.</p>`}
   else if(tab==='liked'){const ids=favIds();o+=ids.length?songRows(ids,{ctx:'Liked Songs',num:true,pl:'fav'}):`<p class="hint">Tap the heart on any song to like it.</p>`}
   else{o+=`<div class="acts" style="margin-bottom:10px"><select id="sort" aria-label="Sort"><option value="recent">Recently added</option><option value="title">Title</option><option value="artist">Artist</option><option value="plays">Most played</option></select><span class="a">${all.length} songs</span></div>`+songRows(sorted(all,S.sort).map(s=>s.id),{ctx:'Library',num:true})}
   return o}
 function head(c,ph){return `<button class="ib crumb" data-c="back" aria-label="Back">${ic('back')}</button>${ph}`}
 function vColl(c){if(!c)return `<div class="empty"><p>Nothing here.</p><button class="btn" data-go="home">Go home</button></div>`;
-  const songs=c.ids.map(i=>S.songs.get(i)).filter(Boolean),tot=songs.reduce((a,s)=>a+(s.dur||0),0),canEdit=!!c.pl,cv=c.pl?plCv(c):vCv(c);
+  const songs=c.ids.map(i=>S.songs.get(i)).filter(Boolean),tot=songs.reduce((a,s)=>a+(s.dur||0),0),canEdit=!!c.pl&&!c.pl.local,cv=c.pl?plCv(c):vCv(c);
   const sub=[c.artist?`<a class="lnk" data-go="artist/${enc(c.artist)}">${esc(c.artist)}</a>`:'',c.year,`${songs.length} song${songs.length===1?'':'s'}`,tot?fmtLong(tot):''].filter(Boolean).join(' · ');
   return head(c,`<div class="ph"><div class="cv">${cv}</div><div class="info"><div class="a" style="text-transform:uppercase;letter-spacing:.1em">${esc(c.kind)}</div><h1 class="gt">${esc(c.name)}</h1>${c.desc?`<div class="a" style="margin-top:6px;font-size:14px">${esc(c.desc)}</div>`:''}<div class="sub">${sub}</div>
   <div class="acts"><button class="play big" data-c="cplay" aria-label="Play">${ic('play')}</button><button class="ib u-shuffle${S.shuffle?' on':''}" data-c="cshuffle" aria-label="Shuffle" style="font-size:26px">${ic('shuffle')}</button>
@@ -236,6 +236,7 @@ async function toggleFav(id){const s=S.songs.get(id);if(!s)return;s.fav=!s.fav;a
 async function newPlaylist(name,ids=[]){const p={id:uid(),name,desc:'',ids:[...ids],created:Date.now()};S.pl.push(p);await dbPut('playlists',p);renderSide();return p}
 async function syncLocal(){const ids=[...S.songs.values()].filter(s=>!s.url).sort((a,b)=>(a.added||0)-(b.added||0)).map(s=>s.id);
   let p=S.pl.find(x=>x.local);if(!p){if(!ids.length)return;p=await newPlaylist('Local files',[]);p.local=true;p.desc='Your imported MP3 files';await dbPut('playlists',p)}
+  if(!ids.length){S.pl=S.pl.filter(x=>x!==p);await dbDel('playlists',p.id);renderSide();if(S.route.n==='pl'&&S.route.id===p.id)go('library');return}
   const set=new Set(ids),keep=p.ids.filter(i=>set.has(i)),add=ids.filter(i=>!keep.includes(i)),n=[...keep,...add];
   if(n.length!==p.ids.length||n.some((x,i)=>x!==p.ids[i])){p.ids=n;await savePl(p)}}
 async function savePl(p){await dbPut('playlists',p);renderSide()}
@@ -247,6 +248,7 @@ async function deleteSong(id){
   S.songs.delete(id);dirtyLib();const q=S.q;q.base=q.base.filter(x=>x!==id);
   if(S.cur===id){const was=q.pos;playTok++;killFade();pauseAll();decks.forEach((_,i)=>clearDeck(i));q.order=q.order.filter(x=>x!==id);q.pos=Math.min(was,q.order.length-1);S.cur=q.order[q.pos]||null;if(!S.cur)q.pos=-1}
   else{q.order=q.order.filter(x=>x!==id);q.pos=q.order.indexOf(S.cur)}
+  try{await syncLocal()}catch(e){}
   ui();render();savePrefs();npChanged();toast('Deleted')}
 async function saveSong(s){dirtyLib();await dbPut('songs',s);if(S.cur===s.id){updateMeta(s);ui()}render()}
 
@@ -284,11 +286,11 @@ async function editLyrics(id){const s=S.songs.get(id);
 let lrcTarget=null;
 $('#lrc').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const t=await f.text();const ta=$('#lyt');if(ta)ta.value=t.trim()});
 function pickPlaylist(sid){
-  sheet(`<h3>Add to playlist</h3><button data-a="new">${ic('plus')}New playlist</button>${S.pl.map(p=>`<button data-a="p:${p.id}">${ic('queue')}<span>${esc(p.name)}<small>${p.ids.length} song${p.ids.length===1?'':'s'}</small></span></button>`).join('')}`,async a=>{
+  sheet(`<h3>Add to playlist</h3><button data-a="new">${ic('plus')}New playlist</button>${S.pl.filter(p=>!p.local).map(p=>`<button data-a="p:${p.id}">${ic('queue')}<span>${esc(p.name)}<small>${p.ids.length} song${p.ids.length===1?'':'s'}</small></span></button>`).join('')}`,async a=>{
     closeSheet();
     if(a==='new'){const r=await form('New playlist',[{k:'name',label:'Name',value:''}],'Create');if(r&&r.name){const p=await newPlaylist(r.name,[sid]);toast('Added to '+p.name);render()}}
     else if(a.startsWith('p:'))addToPl(a.slice(2),sid)})}
-function pickSongs(pid){const p=S.pl.find(x=>x.id===pid);if(!p)return;if(!S.songs.size){toast('Add music to your library first');return}
+function pickSongs(pid){const p=S.pl.find(x=>x.id===pid);if(!p||p.local)return;if(!S.songs.size){toast('Add music to your library first');return}
   const sel=new Set();let q='';
   const draw=()=>{const w=$('#pickList'),top=w.scrollTop,list=sorted([...S.songs.values()].filter(s=>!q||(s.title+' '+s.artist+' '+s.album).toLowerCase().includes(q)),'title');
     w.innerHTML=list.map(s=>{const inn=p.ids.includes(s.id),on=sel.has(s.id);return `<div class="opt pick${on?' sel':''}${inn?' in':''}" data-a="t:${s.id}"><div class="thw">${thumb(s)}</div><div class="meta"><div class="t">${esc(s.title)}</div><div class="a">${esc(s.artist)}${inn?' · already added':''}</div></div><i class="chk">${inn||on?ic('check'):''}</i></div>`}).join('')||'<p>No matches.</p>';
@@ -298,7 +300,7 @@ function pickSongs(pid){const p=S.pl.find(x=>x.id===pid);if(!p)return;if(!S.song
     else if(a==='go'){closeSheet();p.ids.push(...sel);await savePl(p);toast(`Added ${sel.size} song${sel.size===1?'':'s'}`);render()}else closeSheet()});
   $('#pq').oninput=e=>{q=e.target.value.trim().toLowerCase();draw()};draw()}
 async function createPlaylistFlow(){const r=await form('New playlist',[{k:'name',label:'Name',value:''}],'Create');if(!r||!r.name)return;const p=await newPlaylist(r.name);go('pl/'+p.id);setTimeout(()=>pickSongs(p.id),250)}
-function plMenu(){const p=S.pl.find(x=>x.id===S.route.id);if(!p)return;
+function plMenu(){const p=S.pl.find(x=>x.id===S.route.id);if(!p||p.local)return;
   sheet(`<h3>${esc(p.name)}</h3><button data-a="add">${ic('plus')}Add songs</button><button data-a="ren">${ic('edit')}Rename</button><button data-a="desc">${ic('lyrics')}Edit description</button><button data-a="sort">${ic('list')}Sort songs</button><button class="danger" data-a="del">${ic('trash')}Delete playlist</button>`,async a=>{
     closeSheet();
     if(a==='add')pickSongs(p.id);
@@ -330,7 +332,7 @@ async function importPlaylistFile(f){const txt=await f.text();let lists=[];
     closeSheet();if(a!=='yes')return;let last;for(const r of res){if(!r.hit.length)continue;last=await newPlaylist(r.name||'Imported',r.hit);if(r.desc){last.desc=r.desc;await savePl(last)}}
     if(last){toast('Playlist created');go('pl/'+last.id)}else toast('No songs matched')})}
 async function exportPlaylists(){const ks=id=>S.songs.get(id),out={v:1,app:'Auralis',likes:[...S.songs.values()].filter(s=>s.fav).map(s=>s.key),
-  playlists:S.pl.map(p=>({name:p.name,desc:p.desc||'',tracks:p.ids.map(ks).filter(Boolean).map(s=>({t:s.title,a:s.artist,k:s.key}))}))};
+  playlists:S.pl.filter(p=>!p.local).map(p=>({name:p.name,desc:p.desc||'',tracks:p.ids.map(ks).filter(Boolean).map(s=>({t:s.title,a:s.artist,k:s.key}))}))};
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,1)],{type:'application/json'}));a.download='auralis-backup.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);toast('Backup saved')}
 
 /* ---------- events ---------- */

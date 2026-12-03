@@ -77,7 +77,7 @@ const IA=(()=>{
   async function addTrack(id,idx){const it=item(id),o=st.open[id];if(!it||!o||!o.r)return;const s=await persist(it,o.r,o.r.tracks[idx]);render();pickPlaylist(s.id)}
   async function playAll(id){const o=st.open[id];if(o&&o.r)playTrack(id,0)}
   async function addAll(id){const it=item(id),o=st.open[id];if(!it||!o||!o.r)return;const ids=[];for(const t of o.r.tracks)ids.push((await persist(it,o.r,t)).id);render();
-    sheet(`<h3>Add ${ids.length} song${ids.length===1?'':'s'} to playlist</h3><button data-a="new">${ic('plus')}New playlist</button>${S.pl.map(p=>`<button data-a="p:${p.id}">${ic('queue')}<span>${esc(p.name)}<small>${p.ids.length} song${p.ids.length===1?'':'s'}</small></span></button>`).join('')}`,async a=>{
+    sheet(`<h3>Add ${ids.length} song${ids.length===1?'':'s'} to playlist</h3><button data-a="new">${ic('plus')}New playlist</button>${S.pl.filter(p=>!p.local).map(p=>`<button data-a="p:${p.id}">${ic('queue')}<span>${esc(p.name)}<small>${p.ids.length} song${p.ids.length===1?'':'s'}</small></span></button>`).join('')}`,async a=>{
       closeSheet();
       if(a==='new'){const r=await form('New playlist',[{k:'name',label:'Name',value:it.title}],'Create');if(r&&r.name){const p=await newPlaylist(r.name,ids);toast(`Created ${p.name} with ${ids.length} songs`);render()}}
       else if(a.startsWith('p:')){const p=S.pl.find(x=>x.id===a.slice(2));if(!p)return;const add=ids.filter(i=>!p.ids.includes(i));p.ids.push(...add);await savePl(p);toast(add.length?`Added ${add.length} to ${p.name}`:'Already in '+p.name);render()}})}
