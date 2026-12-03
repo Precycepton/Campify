@@ -480,3 +480,8 @@ body.lowfx .iai{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgb
 
 .pop{display:inline-flex;vertical-align:-2px;margin-left:5px;color:#4aa8ff;filter:drop-shadow(0 0 4px rgba(74,168,255,.45))}.pop svg{display:block}
 .iah .a{overflow:visible;white-space:normal}
+
+.iah .a.ia1{display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden}.iah .ia1 .cr{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.iah .a.ia2{display:flex;align-items:center;gap:10px;white-space:nowrap;overflow:hidden;font-size:11.5px}
+.dls{display:inline-flex;align-items:center;gap:3px;color:#cdd7e2}.dls svg{width:13px;height:13px;fill:currentColor;opacity:.85}
+.pop{display:inline-flex;flex:none;margin:0;color:inherit;filter:drop-shadow(0 0 3px rgba(29,155,240,.5))}
