@@ -477,3 +477,6 @@ body.lowfx .card,body.lowfx .tile{background:rgba(14,16,20,.7)}
 .hint.sm{font-size:11.5px;opacity:.7;text-align:center}
 @media (prefers-reduced-motion:reduce){.spin{animation-duration:2s}}
 body.lowfx .iai{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(14,16,20,.72)}
+
+.pop{display:inline-flex;vertical-align:-2px;margin-left:5px;color:#4aa8ff;filter:drop-shadow(0 0 4px rgba(74,168,255,.45))}.pop svg{display:block}
+.iah .a{overflow:visible;white-space:normal}

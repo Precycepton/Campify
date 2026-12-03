@@ -1,7 +1,7 @@
 'use strict';
 /* Internet Archive music search (public APIs, frontend only). Only items with a Creative Commons / public-domain licence are shown. */
 const IA=(()=>{
-  const API='https://archive.org',ROWS=20,MINLEN=2;
+  const POP=1000,API='https://archive.org',ROWS=20,MINLEN=2;
   const st={sort:'popular',q:'',items:[],num:0,page:0,loading:false,err:'',done:false,open:{}};
   const memS=new Map(),memM=new Map();let tok=0,ctl=null,deb=0;
   const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -115,7 +115,7 @@ const IA=(()=>{
         else if(x.err)body=`<div class="iaerr sm">${esc(x.err)}</div>`;
         else if(x.r)body=`<div class="iatools"><button class="btn sm" data-ia="playall:${it.id}">${ic('play')}Play all</button><button class="btn ghost sm" data-ia="addall:${it.id}">${ic('plus')}Add all to playlist</button><a class="iapage" href="${x.r.page}" target="_blank" rel="noopener">View on archive.org</a></div>`+
           x.r.tracks.map((t,i)=>`<div class="iat"><button class="ib" data-ia="play:${it.id}:${i}" aria-label="Play ${esc(t.title)}">${ic('play')}</button><div class="meta"><div class="t">${esc(t.title)}</div><div class="a">${esc(t.artist)}${t.album&&t.album!==it.title?' · '+esc(t.album):''}</div></div><span class="rdur">${fmtD(t.dur)}</span><button class="ib" data-ia="add:${it.id}:${i}" aria-label="Add to playlist">${ic('plus')}</button></div>`).join('')}
-      return `<div class="iai${open?' open':''}"><button class="iah" data-ia="toggle:${it.id}"><div class="thw"><div class="th" style="--h:${hue(it.title)}"><span>${esc((it.title[0]||'♪').toUpperCase())}</span><img src="${cov(it.id)}" alt="" loading="lazy" decoding="async" onerror="this.remove()"></div></div><div class="meta"><div class="t">${esc(it.title)}</div><div class="a">${esc(it.creator||'Unknown artist')}${it.year?' · '+esc(it.year):''}${it.dl>=100?' · '+kfmt(it.dl)+' downloads':''}</div></div><span class="lic">${esc(it.lic.label)}</span><i class="chev">${ic('down')}</i></button>${body}</div>`}).join('');
+      return `<div class="iai${open?' open':''}"><button class="iah" data-ia="toggle:${it.id}"><div class="thw"><div class="th" style="--h:${hue(it.title)}"><span>${esc((it.title[0]||'♪').toUpperCase())}</span><img src="${cov(it.id)}" alt="" loading="lazy" decoding="async" onerror="this.remove()"></div></div><div class="meta"><div class="t">${esc(it.title)}</div><div class="a">${esc(it.creator||'Unknown artist')}${it.dl>=POP?`<i class="pop" role="img" aria-label="Popular on the Internet Archive" title="Popular on the Internet Archive (${kfmt(it.dl)} downloads). This is a popularity mark, not identity verification."><svg viewBox="0 0 24 24" width="14" height="14"><circle cx="12" cy="12" r="11" fill="currentColor"/><path d="M9 16.2 5.6 12.8l-1.4 1.4L9 19 20 8l-1.4-1.4z" fill="#04101c"/></svg></i>`:''}${it.year?' · '+esc(it.year):''}${it.dl>=100?' · '+kfmt(it.dl)+' downloads':''}</div></div><span class="lic">${esc(it.lic.label)}</span><i class="chev">${ic('down')}</i></button>${body}</div>`}).join('');
     if(st.loading&&st.items.length)o+=`<div class="iaload sm"><i class="spin"></i>Loading more…</div>`;
     else if(!st.done&&st.items.length)o+=`<button class="btn ghost" style="margin:10px auto;display:block" data-ia="more">Show more results</button>`;
     return o+`<p class="hint sm">Results come from archive.org. Streaming only — these tracks aren’t saved for offline use.</p>`}
