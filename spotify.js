@@ -21,8 +21,10 @@ const SP=(()=>{
     return tracks.length?{name:name.trim(),tracks}:null}
   async function fetchPlaylist(id){
     const target=`https://open.spotify.com/embed/playlist/${id}`;
-    const chain=[u=>u,u=>S.wproxy?S.wproxy+(S.wproxy.includes('?')?'&':'?')+'url='+encodeURIComponent(u):null,u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u),u=>'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(u),u=>'https://corsproxy.io/?'+encodeURIComponent(u)];
-    for(const f of chain){const u=f(target);if(!u)continue;try{const r=parse(await text(u));if(r)return r}catch(e){}}
+    const chain=[u=>u,u=>S.wproxy?S.wproxy+(S.wproxy.includes('?')?'&':'?')+'url='+encodeURIComponent(u):null,u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u),u=>'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(u),u=>'https://corsproxy.io/?'+encodeURIComponent(u),u=>'https://api.cors.lol/?url='+encodeURIComponent(u),u=>'https://thingproxy.freeboard.io/fetch/'+u,{reader:1}];
+    for(const f of chain){try{
+      if(f.reader){const cc=new AbortController(),t=setTimeout(()=>cc.abort(),20000);try{const rr=await fetch('https://r.jina.ai/'+target,{headers:{'X-Return-Format':'html'},signal:cc.signal});if(rr.ok){const r=parse(await rr.text());if(r)return r}}finally{clearTimeout(t)}continue}
+      const u=f(target);if(!u)continue;const r=parse(await text(u));if(r)return r}catch(e){}}
     return null}
   function parseList(txt){return txt.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(l=>{const m=l.split(/\s+[-–—]\s+/);return m.length>=2?{title:m[0].trim(),artist:m.slice(1).join(' ').trim()}:{title:l,artist:''}}).slice(0,150)}
 
