@@ -57,7 +57,7 @@ function next(auto){const q=S.q;if(!q.order.length)return;
   playAt(p)}
 let sugBusy=false;
 async function suggestNext(auto){if(sugBusy)return;sugBusy=true;const q=S.q,cur=S.songs.get(S.cur);let ids=[];
-  try{if(typeof IA!=='undefined'&&navigator.onLine){toast('Finding similar songs\u2026');ids=await IA.similar(cur,new Set(q.order))}}catch(e){}
+  try{if(typeof IA!=='undefined'&&navigator.onLine){toast('Finding similar songs\u2026');if(cur&&cur.src==='Audius'&&typeof AU!=='undefined')ids=await AU.similar(cur,new Set(q.order));if(!ids.length)ids=await IA.similar(cur,new Set(q.order))}}catch(e){}
   sugBusy=false;
   if(ids.length){const start=q.order.length;q.order.push(...ids);q.base.push(...ids);q.ctx='Similar songs';playAt(start);return}
   if(autoFill()){playAt(q.pos+1);return}

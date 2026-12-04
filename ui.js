@@ -112,8 +112,8 @@ function vArtist(name){const a=lib().artists.get(name);if(!a)return vColl(null);
   <div class="acts"><button class="play big" data-c="aplay" data-n="${esc(a.name)}">${ic('play')}</button><button class="ib" data-c="ashuffle" data-n="${esc(a.name)}" style="font-size:26px">${ic('shuffle')}</button></div></div></div>`)+
   `<section><h2>Popular</h2>${songRows(pop,{ctx:a.name,num:true})}</section>`+(albums.length?shelf('Albums',albums.map(albumCard).join('')):'')+`<section><h2>All songs</h2>${songRows(sorted(songs,'title').map(s=>s.id),{ctx:a.name,num:true})}</section>`}
 function vPlaylists(){return vLibrary('playlists')}
-function vSearch(){return mobTop()+`<div class="top"><h1 class="gt">Search</h1></div><div class="sbox">${ic('search')}<input id="q" type="search" placeholder="Search free music on the Internet Archive" value="${esc(S.query)}" autocomplete="off" enterkeyhint="search"></div><div id="results">${results()}</div>`}
-function results(){if(typeof IA!=='undefined')return IA.html();const q=S.query.trim().toLowerCase(),L=lib();
+function vSearch(){return mobTop()+`<div class="top"><h1 class="gt">Search</h1></div><div class="sbox">${ic('search')}<input id="q" type="search" placeholder="${S.smode==='au'?'Search songs and artists on Audius':'Search free music on the Internet Archive'}" value="${esc(S.query)}" autocomplete="off" enterkeyhint="search"></div><div class="chips smode"><button class="chip${S.smode==='au'?' on':''}" data-smode="au">Audius</button><button class="chip${S.smode==='au'?'':' on'}" data-smode="ia">Internet Archive</button></div><div id="results">${results()}</div>`}
+function results(){if(S.smode==='au'&&typeof AU!=='undefined')return AU.html();if(typeof IA!=='undefined')return IA.html();const q=S.query.trim().toLowerCase(),L=lib();
   if(!q){const rs=lsGet('auralis-rs',[]),gs=[...L.genres.values()].sort((a,b)=>b.ids.length-a.ids.length);
     return (rs.length?`<section><div class="sech"><h2>Recent searches</h2><button data-c="clearrs">Clear</button></div><div class="chips" style="flex-wrap:wrap">${rs.map(r=>`<button class="chip" data-rs="${esc(r)}">${esc(r)}</button>`).join('')}</div></section>`:'')+
       (gs.length?`<h2>Browse genres</h2><div class="genres">${gs.map(g=>`<button class="gtile" style="--h:${hue(g.name)}" data-go="genre/${enc(g.name)}">${esc(g.name)}<small>${g.ids.length} songs</small></button>`).join('')}</div>`:`<p class="hint">Search your whole library by title, artist, album or genre.</p>`)}
@@ -197,7 +197,7 @@ function ui(){const s=S.songs.get(S.cur),pl=!D().paused&&hasSrc(D());
   if(s){$$('.u-title').forEach(e=>e.textContent=s.title);$$('.u-artist').forEach(e=>{e.textContent=s.artist;e.classList.toggle('lnk',!s.noArtist)});
     $$('.u-thumb').forEach(e=>{if(e.dataset.sid!==s.id){e.dataset.sid=s.id;e.innerHTML=thumb(s)}});
     $$('.u-fav').forEach(b=>{b.innerHTML=ic(s.fav?'heartf':'heart');b.classList.toggle('on',!!s.fav)});
-    $$('.u-src').forEach(e=>e.textContent=s.url?'Internet Archive \u00b7 streaming'+(s.license?' \u00b7 '+s.license:''):'On this device \u00b7 MP3'+(s.dl?' \u00b7 downloaded':''));
+    $$('.u-src').forEach(e=>e.textContent=s.url?(s.src||'Internet Archive')+' \u00b7 streaming'+(s.license?' \u00b7 '+s.license:''):'On this device \u00b7 MP3'+(s.dl?' \u00b7 downloaded':''));
     const au=coverUrl(s);$('#np').style.setProperty('--art',au?`url(${au})`:'none')}
   $$('[data-c=play]').forEach(b=>b.innerHTML=ic(pl?'pause':'play'));
   $$('.u-shuffle').forEach(b=>b.classList.toggle('on',S.shuffle));
@@ -271,7 +271,7 @@ function songMenu(id,ctx){const s=S.songs.get(id);if(!s)return;const pid=ctx&&ct
     else if(a==='up'||a==='down'){const i=p.ids.indexOf(id),j=a==='up'?i-1:i+1;if(j>=0&&j<p.ids.length){[p.ids[i],p.ids[j]]=[p.ids[j],p.ids[i]];await savePl(p);render()}}
     else if(a==='edit')editSong(id);
     else if(a==='del'&&await confirmBox('Delete song?',`"${s.title}" will be removed from this device.`,'Delete'))deleteSong(id)})}
-async function editSong(id){const s=S.songs.get(id);if(!s||s.url){toast('Internet Archive songs can\u2019t be edited');return}
+async function editSong(id){const s=S.songs.get(id);if(!s||s.url){toast('Streamed songs can\u2019t be edited');return}
   sheet(`<h3>Edit info</h3><label class="fld">Title<input name="title" value="${esc(s.title)}"></label><label class="fld">Artist<input name="artist" value="${esc(s.noArtist?'':s.artist)}"></label><div class="row2"><label class="fld">Album<input name="album" value="${esc(s.album)}"></label><label class="fld">Genre<input name="genre" value="${esc(s.genre)}"></label></div><div class="row2"><label class="fld">Year<input name="year" value="${esc(s.year)}" inputmode="numeric"></label><label class="fld">Track #<input name="track" value="${s.track||''}" inputmode="numeric"></label></div>
   <div class="btns" style="justify-content:space-between"><div style="display:flex;gap:8px"><button class="btn ghost sm" data-a="cover">${ic('image')}Change cover</button>${s.cover?`<button class="btn ghost sm" data-a="nocover">Remove cover</button>`:''}</div><div style="display:flex;gap:8px"><button class="btn ghost" data-a="cancel">Cancel</button><button class="btn" data-a="ok">Save</button></div></div>`,async a=>{
     if(a==='cover'){imgTarget=id;closeSheet();$('#img').click();return}
@@ -281,7 +281,7 @@ async function editSong(id){const s=S.songs.get(id);if(!s||s.url){toast('Interne
 let imgTarget=null;
 $('#img').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';const s=S.songs.get(imgTarget);if(!f||!s)return;
   s.cover=await shrinkImage(f);const u=covers.get(s.id);if(u){URL.revokeObjectURL(u);covers.delete(s.id)}tints.delete(s.id);$$('.u-thumb').forEach(x=>delete x.dataset.sid);await saveSong(s);applyAmbient(s);toast('Cover updated')});
-async function editLyrics(id){const s=S.songs.get(id);if(!s||s.url){toast('Internet Archive songs can\u2019t be edited');return}
+async function editLyrics(id){const s=S.songs.get(id);if(!s||s.url){toast('Streamed songs can\u2019t be edited');return}
   sheet(`<h3>Lyrics</h3><p>Paste plain lyrics, or synced lyrics in LRC format like <b>[01:23.45] line</b>.</p><textarea class="ta" id="lyt" placeholder="Paste lyrics here">${esc(s.lyrics)}</textarea><div class="btns" style="justify-content:space-between"><button class="btn ghost sm" data-a="file">${ic('upload')}Load .lrc / .txt</button><div style="display:flex;gap:8px"><button class="btn ghost" data-a="cancel">Cancel</button><button class="btn" data-a="ok">Save</button></div></div>`,async a=>{
     if(a==='file'){lrcTarget=id;$('#lrc').click();return}
     closeSheet();if(a==='ok'){s.lyrics=$('#lyt').value.trim();await saveSong(s);lyr.id=null;npChanged()}})}
@@ -351,7 +351,8 @@ document.addEventListener('click',async e=>{
   const tg=e.target.closest('[data-tog]');if(tg){toggleSet(tg);return}
   const eqp=e.target.closest('[data-eqp]');if(eqp){S.eq={preset:eqp.dataset.eqp,g:[...EQP[eqp.dataset.eqp]]};if(!S.eqOn){S.eqOn=true}useGraph();savePrefs();render();return}
   const wp=e.target.closest('[data-wall]');if(wp){S.wall=wp.dataset.wall;Wall.render();savePrefs();$$('[data-wall]').forEach(b=>b.classList.toggle('on',b===wp));return}
-  const sm=e.target.closest('[data-smode]');if(sm){S.smode=sm.dataset.smode;render();if(S.smode==='ia'&&typeof IA!=='undefined'&&IA.state.q!==S.query)IA.input(S.query);return}
+  const sm=e.target.closest('[data-smode]');if(sm){S.smode=sm.dataset.smode;render();const f=S.smode==='au'?(typeof AU!=='undefined'&&AU):(typeof IA!=='undefined'&&IA);if(f&&f.state.q!==S.query)f.input(S.query);return}
+  const auB=e.target.closest('[data-au]');if(auB&&typeof AU!=='undefined'){AU.click(auB.dataset.au);return}
   const iaB=e.target.closest('[data-ia]');if(iaB&&typeof IA!=='undefined'){IA.click(iaB.dataset.ia);return}
   const wr=e.target.closest('[data-wrot]');if(wr){S.wrot=+wr.dataset.wrot;$$('[data-wrot]').forEach(b=>b.classList.toggle('on',b===wr));Wall.startRot();savePrefs();return}
   const sf=e.target.closest('[data-sf]');if(sf){S.sf=sf.dataset.sf;$('#results').innerHTML=results();return}
@@ -381,7 +382,7 @@ async function ctl(c,el){
     case'eq':leaveNP();go('settings');setTimeout(()=>{const e=$('#eqh');e&&e.scrollIntoView({behavior:'smooth'})},120);break;
     case'speed':optSheet('Playback speed',[0.5,0.75,1,1.25,1.5,1.75,2].map(v=>[v,v===1?'Normal (1×)':v+'×']),S.speed,v=>{setSpeed(+v);if(S.route.n==='settings')render()});break;
     case'sleep':optSheet('Sleep timer',[['0','Off'],['15','15 minutes'],['30','30 minutes'],['45','45 minutes'],['60','1 hour'],['90','1.5 hours'],['eot','End of this song']],S.sleep?(S.sleep.eot?'eot':''):'0',v=>{setSleep(v==='eot'?'eot':+v);if(S.route.n==='settings')render()});break;
-    case'dl':{const s=S.songs.get(S.cur);if(!s)break;if(s.url){window.open(s.page||s.url,'_blank','noopener');toast('Opened on archive.org');break}const r=await dbGet('blobs',s.id);if(!r||!r.blob){toast('File not found');break}const a=document.createElement('a'),u=URL.createObjectURL(r.blob);a.href=u;a.download=(s.artist?s.artist+' - ':'')+s.title+'.mp3';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4e3);if(!s.dl){s.dl=true;await dbPut('songs',s)}toast('Saved to your downloads');break}
+    case'dl':{const s=S.songs.get(S.cur);if(!s)break;if(s.url){window.open(s.page||s.url,'_blank','noopener');toast('Opened the source page');break}const r=await dbGet('blobs',s.id);if(!r||!r.blob){toast('File not found');break}const a=document.createElement('a'),u=URL.createObjectURL(r.blob);a.href=u;a.download=(s.artist?s.artist+' - ':'')+s.title+'.mp3';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4e3);if(!s.dl){s.dl=true;await dbPut('songs',s)}toast('Saved to your downloads');break}
     case'wallnext':S.wall='online';Wall.render();Wall.next({force:1});break;
     case'wallrefresh':S.wall='online';Wall.refresh();break;
     case'wallpick':$('#wallf').click();break;
@@ -404,7 +405,7 @@ async function ctl(c,el){
       decks.forEach((_,i)=>clearDeck(i));await txDone(['songs','blobs','playlists','meta'],t=>['songs','blobs','playlists','meta'].forEach(n=>t.objectStore(n).clear()));location.reload()}break;
   }}
 document.addEventListener('input',e=>{const t=e.target;
-  if(t.id==='wproxy'){S.wproxy=t.value.trim().replace(/\/+$/,'');savePrefs();return}if(t.id==='q'){S.query=t.value;if(typeof IA!=='undefined')IA.input(t.value);else $('#results').innerHTML=results()}
+  if(t.id==='wproxy'){S.wproxy=t.value.trim().replace(/\/+$/,'');savePrefs();return}if(t.id==='q'){S.query=t.value;if(S.smode==='au'&&typeof AU!=='undefined')AU.input(t.value);else if(typeof IA!=='undefined')IA.input(t.value);else $('#results').innerHTML=results()}
   else if(t.id==='pq'){}
   else if(t.classList.contains('seek')){const d=D().duration;if(d)D().currentTime=t.value/1000*d;$$('.seek').forEach(r=>{r.value=t.value;r.style.setProperty('--p',t.value/10+'%')})}
   else if(t.classList.contains('vol')){S.vol=t.value/100;if(!xfading)applyVol(D());$$('.vol').forEach(v=>{v.value=t.value;v.style.setProperty('--p',t.value+'%')});savePrefs()}
@@ -450,7 +451,7 @@ setInterval(()=>{if(S.sleep&&!S.sleep.eot)ui()},30000);
       const q=pref.q;if(q&&q.order&&q.order.length&&q.order.every(i=>S.songs.has(i))&&(q.base||[]).every(i=>S.songs.has(i))){S.q=q;S.cur=q.order[q.pos]||null;if(S.cur)S.resume={id:S.cur,t:pref.t||0};else S.q.pos=-1}}
   }catch(e){toast('Storage unavailable in this browser mode')}
   try{for(const s of S.songs.values()){if(!s.noArtist&&(!s.artist||/^unknown artist$/i.test(s.artist))){s.artist=s.url?'Internet Archive':'Imported MP3';s.noArtist=true;await dbPut('songs',s)}}dirtyLib()}catch(e){}
-  S.smode='ia';try{await syncLocal()}catch(e){}
+  S.smode='au';try{await syncLocal()}catch(e){}
   if(!S.wmig2){S.wmig2=1;S.wblur=0;S.wdim=20}if(!S.wmig){S.wmig=1;if(S.wall!=='custom')S.wall='online'}if(S.wall==='custom'&&!Wall.has)S.wall='online';if(!['online','moon','mountains','city','clouds','custom'].includes(S.wall))S.wall='online';if(!Array.isArray(S.wcats)||!S.wcats.length)S.wcats=['city'];
   applyVol(D());decks.forEach(prepDeck);FX.size();Wall.render();applyTheme();
   route();ui();if(S.cur){const s=S.songs.get(S.cur);updateMeta(s);applyAmbient(s)}
