@@ -161,7 +161,7 @@ function vSettings(){const sl=S.sleep?(S.sleep.eot?'End of song':Math.max(1,Math
    <div class="sr"><div>Visualizer<small>Live spectrum on the Now Playing screen.</small></div>${sw('viz',S.viz)}</div></div>
   <h2>Library &amp; data</h2><div class="set">
    <div class="sr"><div>Add music<small>MP3 files only for now.</small></div><div class="ctl"><button class="btn sm" data-c="import">${ic('plus')}Add</button></div></div>
-   <div class="sr col"><div>Spotify link reader<small>Optional. Address of your own Cloudflare Worker, so Spotify playlist links can be read reliably.</small></div><input id="wproxy" class="sbox" style="width:100%;padding:10px 12px" inputmode="url" autocomplete="off" placeholder="https://your-worker.your-name.workers.dev" value="${esc(S.wproxy||'')}"></div>
+   <div class="sr col"><div>Spotify link reader<small>Optional override. Auralis already has a built-in reader; only change this to use your own.</small></div><input id="wproxy" class="sbox" style="width:100%;padding:10px 12px" inputmode="url" autocomplete="off" placeholder="https://your-worker.your-name.workers.dev" value="${esc(S.wproxy||'')}"></div>
    <div class="sr"><div>Import playlist<small>From a CSV (Exportify, TuneMyMusic) or an Auralis backup. Matches songs already in your library.</small></div><div class="ctl"><button class="btn ghost sm" data-c="spimport">Spotify link</button><button class="btn ghost sm" data-c="importcsv">${ic('upload')}CSV</button></div></div>
    <div class="sr"><div>Export playlists<small>Saves playlists and likes as a backup file.</small></div><div class="ctl"><button class="btn ghost sm" data-c="exportpl">${ic('install')}Export</button></div></div>
    <div class="sr"><div>Storage<small id="stor">Checking…</small></div></div>

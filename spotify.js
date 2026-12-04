@@ -1,5 +1,6 @@
 'use strict';
 /* Import a public Spotify playlist: read the track list from the link, then find each song on the Internet Archive (strict pass, then a broader pass). */
+const DEFAULT_READER='https://auralis-reader.precycepton.workers.dev';
 const SP=(()=>{
   const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   const idOf=u=>{const m=String(u||'').match(/playlist[\/:]([A-Za-z0-9]{10,32})/);return m?m[1]:null};
@@ -21,7 +22,8 @@ const SP=(()=>{
     return tracks.length?{name:name.trim(),tracks}:null}
   async function fetchPlaylist(id){
     const target=`https://open.spotify.com/embed/playlist/${id}`;
-    const chain=[u=>u,u=>S.wproxy?S.wproxy+(S.wproxy.includes('?')?'&':'?')+'url='+encodeURIComponent(u):null,u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u),u=>'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(u),u=>'https://corsproxy.io/?'+encodeURIComponent(u),u=>'https://api.cors.lol/?url='+encodeURIComponent(u),u=>'https://thingproxy.freeboard.io/fetch/'+u,{reader:1}];
+    const W=(S.wproxy||DEFAULT_READER).replace(/\/+$/,'');
+    const chain=[u=>W+'/?url='+encodeURIComponent(u),u=>u,u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u),u=>'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(u),u=>'https://corsproxy.io/?'+encodeURIComponent(u),u=>'https://api.cors.lol/?url='+encodeURIComponent(u),u=>'https://thingproxy.freeboard.io/fetch/'+u,{reader:1}];
     for(const f of chain){try{
       if(f.reader){const cc=new AbortController(),t=setTimeout(()=>cc.abort(),20000);try{const rr=await fetch('https://r.jina.ai/'+target,{headers:{'X-Return-Format':'html'},signal:cc.signal});if(rr.ok){const r=parse(await rr.text());if(r)return r}}finally{clearTimeout(t)}continue}
       const u=f(target);if(!u)continue;const r=parse(await text(u));if(r)return r}catch(e){}}
