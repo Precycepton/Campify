@@ -110,7 +110,7 @@ const SP=(()=>{
   const connected=()=>!!(lsGet('sp-ref')||lsGet('sp-tok'));
   async function api(url){const t=await token();if(!t)throw new Error('auth');
     const r=await fetch(url.startsWith('http')?url:'https://api.spotify.com/v1'+url,{headers:{Authorization:'Bearer '+t}});
-    if(r.status===401){disconnect();throw new Error('auth')}if(!r.ok)throw new Error('api '+r.status);return r.json()}
+    if(r.status===401){disconnect();throw new Error('auth')}if(!r.ok){let m='';try{m=((await r.json()).error||{}).message||''}catch(e){}throw new Error('api '+r.status+(m?': '+m:''))}return r.json()}
   async function myPlaylists(){const out=[];let u='/me/playlists?limit=50';for(let i=0;u&&i<10;i++){const j=await api(u);out.push(...(j.items||[]).filter(Boolean));u=j.next}return out}
   async function myTracks(id){const out=[];
     const walk=async base=>{let u=base+'?limit=100';for(let i=0;u&&i<10;i++){const j=await api(u);for(const x of j.items||[]){const t=x&&(x.track||x.item);if(!t||!t.name||t.is_local)continue;out.push({title:t.name,artist:(t.artists&&t.artists[0]&&t.artists[0].name)||''})}u=j.next}};
@@ -124,7 +124,7 @@ const SP=(()=>{
     catch(e){toast('Couldn\u2019t connect to Spotify')}}
   async function picker(){
     sheet(`<h3>Your Spotify playlists</h3><div class="iaload"><i class="spin"></i>Loading\u2026</div>`,()=>{});
-    let l;try{l=await myPlaylists()}catch(e){stepForm(e.message==='auth'?'Spotify sign-in expired. Connect again.':'Couldn\u2019t load your playlists from Spotify.',false);return}
+    let l;try{l=await myPlaylists()}catch(e){stepForm(e.message==='auth'?'Spotify sign-in expired. Connect again.':'Couldn\u2019t load your playlists from Spotify ('+e.message+'). '+(/403/.test(e.message)?'In the Spotify dashboard, open your app \u2192 User Management and add the email of the Spotify account you\u2019re using.':''),false);return}
     if(!l.length){stepForm('No playlists found on that Spotify account.',false);return}
     sheet(`<h3>Your Spotify playlists</h3><div style="max-height:55vh;overflow:auto">${l.map((p,i)=>`<button class="spp" style="width:100%;text-align:left;margin:0 0 6px" data-a="p:${i}"><span class="t">${esc(p.name||'Untitled')}</span><span class="a">${(p.tracks&&p.tracks.total!=null)?p.tracks.total+' songs':''}</span></button>`).join('')}</div>
       <div class="btns"><button class="btn ghost" data-a="out">Disconnect Spotify</button><button class="btn ghost" data-a="cancel">Cancel</button></div>`,async a=>{
