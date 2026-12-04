@@ -1,5 +1,5 @@
-const V = 'auralis-v10';
-const ASSETS = ['./', './index.html', './style.css', './core.js', './wall.js','./ia.js','./audius.js','./spotify.js', './engine.js', './ui.js', './manifest.json', './icon-192.png', './icon-512.png'];
+const V = 'auralis-v11';
+const ASSETS = ['./', './index.html', './style.css', './core.js', './wall.js','./ia.js','./audius.js','./jamendo.js','./spotify.js', './engine.js', './ui.js', './manifest.json', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });

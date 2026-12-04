@@ -112,8 +112,9 @@ function vArtist(name){const a=lib().artists.get(name);if(!a)return vColl(null);
   <div class="acts"><button class="play big" data-c="aplay" data-n="${esc(a.name)}">${ic('play')}</button><button class="ib" data-c="ashuffle" data-n="${esc(a.name)}" style="font-size:26px">${ic('shuffle')}</button></div></div></div>`)+
   `<section><h2>Popular</h2>${songRows(pop,{ctx:a.name,num:true})}</section>`+(albums.length?shelf('Albums',albums.map(albumCard).join('')):'')+`<section><h2>All songs</h2>${songRows(sorted(songs,'title').map(s=>s.id),{ctx:a.name,num:true})}</section>`}
 function vPlaylists(){return vLibrary('playlists')}
-function vSearch(){return mobTop()+`<div class="top"><h1 class="gt">Search</h1></div><div class="sbox">${ic('search')}<input id="q" type="search" placeholder="${S.smode==='au'?'Search songs and artists on Audius':'Search free music on the Internet Archive'}" value="${esc(S.query)}" autocomplete="off" enterkeyhint="search"></div><div class="chips smode"><button class="chip${S.smode==='au'?' on':''}" data-smode="au">Audius</button><button class="chip${S.smode==='au'?'':' on'}" data-smode="ia">Internet Archive</button></div><div id="results">${results()}</div>`}
-function results(){if(S.smode==='au'&&typeof AU!=='undefined')return AU.html();if(typeof IA!=='undefined')return IA.html();const q=S.query.trim().toLowerCase(),L=lib();
+const srcMod=()=>S.smode==='au'?(typeof AU!=='undefined'&&AU):S.smode==='jm'?(typeof JM!=='undefined'&&JM):(typeof IA!=='undefined'&&IA);
+function vSearch(){return mobTop()+`<div class="top"><h1 class="gt">Search</h1></div><div class="sbox">${ic('search')}<input id="q" type="search" placeholder="${{au:'Search songs and artists on Audius',jm:'Search free music on Jamendo'}[S.smode]||'Search free music on the Internet Archive'}" value="${esc(S.query)}" autocomplete="off" enterkeyhint="search"></div><div class="chips smode">${[['au','Audius'],['jm','Jamendo'],['ia','Internet Archive']].map(([k,l])=>`<button class="chip${S.smode===k?' on':''}" data-smode="${k}">${l}</button>`).join('')}</div><div id="results">${results()}</div>`}
+function results(){{const m=srcMod();if(m)return m.html()}const q=S.query.trim().toLowerCase(),L=lib();
   if(!q){const rs=lsGet('auralis-rs',[]),gs=[...L.genres.values()].sort((a,b)=>b.ids.length-a.ids.length);
     return (rs.length?`<section><div class="sech"><h2>Recent searches</h2><button data-c="clearrs">Clear</button></div><div class="chips" style="flex-wrap:wrap">${rs.map(r=>`<button class="chip" data-rs="${esc(r)}">${esc(r)}</button>`).join('')}</div></section>`:'')+
       (gs.length?`<h2>Browse genres</h2><div class="genres">${gs.map(g=>`<button class="gtile" style="--h:${hue(g.name)}" data-go="genre/${enc(g.name)}">${esc(g.name)}<small>${g.ids.length} songs</small></button>`).join('')}</div>`:`<p class="hint">Search your whole library by title, artist, album or genre.</p>`)}
@@ -351,7 +352,8 @@ document.addEventListener('click',async e=>{
   const tg=e.target.closest('[data-tog]');if(tg){toggleSet(tg);return}
   const eqp=e.target.closest('[data-eqp]');if(eqp){S.eq={preset:eqp.dataset.eqp,g:[...EQP[eqp.dataset.eqp]]};if(!S.eqOn){S.eqOn=true}useGraph();savePrefs();render();return}
   const wp=e.target.closest('[data-wall]');if(wp){S.wall=wp.dataset.wall;Wall.render();savePrefs();$$('[data-wall]').forEach(b=>b.classList.toggle('on',b===wp));return}
-  const sm=e.target.closest('[data-smode]');if(sm){S.smode=sm.dataset.smode;render();const f=S.smode==='au'?(typeof AU!=='undefined'&&AU):(typeof IA!=='undefined'&&IA);if(f&&f.state.q!==S.query)f.input(S.query);return}
+  const sm=e.target.closest('[data-smode]');if(sm){S.smode=sm.dataset.smode;render();const f=srcMod();if(f&&f.state.q!==S.query)f.input(S.query);return}
+  const jmB=e.target.closest('[data-jm]');if(jmB&&typeof JM!=='undefined'){JM.click(jmB.dataset.jm);return}
   const auB=e.target.closest('[data-au]');if(auB&&typeof AU!=='undefined'){AU.click(auB.dataset.au);return}
   const iaB=e.target.closest('[data-ia]');if(iaB&&typeof IA!=='undefined'){IA.click(iaB.dataset.ia);return}
   const wr=e.target.closest('[data-wrot]');if(wr){S.wrot=+wr.dataset.wrot;$$('[data-wrot]').forEach(b=>b.classList.toggle('on',b===wr));Wall.startRot();savePrefs();return}
@@ -405,7 +407,7 @@ async function ctl(c,el){
       decks.forEach((_,i)=>clearDeck(i));await txDone(['songs','blobs','playlists','meta'],t=>['songs','blobs','playlists','meta'].forEach(n=>t.objectStore(n).clear()));location.reload()}break;
   }}
 document.addEventListener('input',e=>{const t=e.target;
-  if(t.id==='wproxy'){S.wproxy=t.value.trim().replace(/\/+$/,'');savePrefs();return}if(t.id==='q'){S.query=t.value;if(S.smode==='au'&&typeof AU!=='undefined')AU.input(t.value);else if(typeof IA!=='undefined')IA.input(t.value);else $('#results').innerHTML=results()}
+  if(t.id==='wproxy'){S.wproxy=t.value.trim().replace(/\/+$/,'');savePrefs();return}if(t.id==='q'){S.query=t.value;{const m=srcMod();if(m)m.input(t.value);else $('#results').innerHTML=results()}}
   else if(t.id==='pq'){}
   else if(t.classList.contains('seek')){const d=D().duration;if(d)D().currentTime=t.value/1000*d;$$('.seek').forEach(r=>{r.value=t.value;r.style.setProperty('--p',t.value/10+'%')})}
   else if(t.classList.contains('vol')){S.vol=t.value/100;if(!xfading)applyVol(D());$$('.vol').forEach(v=>{v.value=t.value;v.style.setProperty('--p',t.value+'%')});savePrefs()}

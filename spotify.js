@@ -75,7 +75,16 @@ const SP=(()=>{
         if(sc>=.6){seen.add(t.id);out.push({src:'au',au:t,it:{creator:t.artist},r:{lic:{label:'Audius'}},t:{title:t.title,artist:t.artist,album:'',dur:t.dur,url:t.url},sc})}}
       if(out.length)break}
     return out.sort((x,y)=>y.sc-x.sc).slice(0,6)}
-  async function find(tr){const a=await findAu(tr);return a.length?a:findIA(tr)}
+  async function findJm(tr){
+    if(typeof JM==='undefined')return[];const out=[],seen=new Set();
+    for(const q of [`${tr.title} ${tr.artist||''}`.trim(),tr.title]){let l=[];try{l=await JM.search(q,20)}catch(e){if(!navigator.onLine)throw e;continue}
+      for(const t of l){if(seen.has(t.id))continue;const ts=titleScore(t.title,tr.title);if(ts<.7)continue;
+        const as=artistScore(tr.artist,`${t.artist} ${t.album}`);if(as!==null&&as<.5)continue;
+        let sc=ts*.6+(as===null?.25:as*.4);if(VERS.test(t.title)&&!VERS.test(tr.title))sc-=.2;
+        if(sc>=.6){seen.add(t.id);out.push({src:'jm',jm:t,it:{creator:t.artist},r:{lic:{label:'Jamendo'}},t:{title:t.title,artist:t.artist,album:t.album,dur:t.dur,url:t.url},sc})}}
+      if(out.length)break}
+    return out.sort((x,y)=>y.sc-x.sc).slice(0,6)}
+  async function find(tr){let a=await findAu(tr);if(a.length)return a;a=await findJm(tr);return a.length?a:findIA(tr)}
   function pickCsv(){const i=document.createElement('input');i.type='file';i.accept='.csv,text/csv,text/plain,.txt';
     i.onchange=async()=>{const f=i.files[0];if(!f)return;const t=await f.text();let tracks=[];
       if(/\.txt$/i.test(f.name)){tracks=parseList(t)}else{const rows=parseCSV(t);if(rows.length>=2){const hd=rows[0].map(x=>x.toLowerCase().trim()),ti=hd.findIndex(x=>/^(track name|track|title|name|song)$/.test(x)),ai=hd.findIndex(x=>/^(artist name\(s\)|artist name|artists?|artist\(s\))$/.test(x));
@@ -135,7 +144,7 @@ const SP=(()=>{
     show()}
   async function finish(pl,tracks,chosen){const n=tracks.length;
     const ids=[],seen=new Set(),nf=[];
-    for(let i=0;i<n;i++){const f=chosen[i];if(!f){nf.push(tracks[i]);continue}const s=f.src==='au'?await AU.persist(f.au,`${tracks[i].title} ${tracks[i].artist}`):await IA.persist(f.it,f.r,f.t,`${tracks[i].title} ${tracks[i].artist}`);if(!seen.has(s.id)){seen.add(s.id);ids.push(s.id)}}
+    for(let i=0;i<n;i++){const f=chosen[i];if(!f){nf.push(tracks[i]);continue}const s=f.src==='au'?await AU.persist(f.au,`${tracks[i].title} ${tracks[i].artist}`):f.src==='jm'?await JM.persist(f.jm,`${tracks[i].title} ${tracks[i].artist}`):await IA.persist(f.it,f.r,f.t,`${tracks[i].title} ${tracks[i].artist}`);if(!seen.has(s.id)){seen.add(s.id);ids.push(s.id)}}
     if(!ids.length){sheet(`<h3>No songs found</h3><p class="hint">None of the ${n} songs were matched on the Internet Archive (only freely licensed music is searched), so no playlist was made.</p><div class="btns"><button class="btn" data-a="done">Close</button></div>`,()=>closeSheet());return}
     const p=await newPlaylist(pl.name||'Spotify import',ids);render();
     sheet(`<h3>Playlist created</h3><p class="hint" style="margin:0 0 8px"><b>${esc(p.name)}</b> has ${ids.length} of ${n} songs. ${nf.length} not found.</p>
