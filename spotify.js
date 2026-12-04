@@ -31,19 +31,43 @@ const SP=(()=>{
   function parseList(txt){return txt.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(l=>{const m=l.split(/\s+[-–—]\s+/);return m.length>=2?{title:m[0].trim(),artist:m.slice(1).join(' ').trim()}:{title:l,artist:''}}).slice(0,150)}
 
   /* ----- matching on the Internet Archive ----- */
-  async function verify(items,title,max){for(const it of items.slice(0,max)){let r;try{r=await IA.meta(it.id)}catch(e){continue}if(!r||r.err)continue;const t=r.tracks.find(x=>titleMatch(x.title,title));if(t)return{it,r,t}}return null}
+  const strip=s=>String(s).replace(/^\d+[\s._\-]+/,'');
+  function titleScore(file,want){const a=toks(strip(file)),b=toks(want);if(!a.length||!b.length)return 0;
+    const x=a.join(' '),y=b.join(' ');if(x===y)return 1;
+    const short=a.length<=b.length?a:b,long=a.length<=b.length?b:a,ls=' '+long.join(' ')+' ',ss=short.join(' ');
+    if((short.length>=2||ss.length>=5)&&ls.includes(' '+ss+' '))return .85-Math.min(.2,(long.length-short.length)*.04);
+    const sa=new Set(a),sb=new Set(b);let inter=0;sa.forEach(w=>{if(sb.has(w))inter++});const j=inter/(sa.size+sb.size-inter);return j>=.8?j*.8:0}
+  const artistToks=s=>[...new Set(String(s||'').split(/[,;&/]|\band\b|\bfeat\.?\b|\bft\.?\b|\bx\b/i).flatMap(p=>toks(p)).filter(w=>w!=='the'))];
+  function artistScore(want,hay){const w=artistToks(want);if(!w.length)return null;const h=new Set(toks(hay).concat(artistToks(hay)));
+    const first=toks(String(want).split(/[,;&]/)[0]).filter(x=>x!=='the');const f=first.length?first.filter(x=>h.has(x)).length/first.length:0;
+    const all=w.filter(x=>h.has(x)).length/w.length;return Math.max(f,all*.9)}
+  const VERS=/\b(live|remix|karaoke|instrumental|cover|demo|acoustic|sped up|slowed|reverb|medley|tribute)\b/i;
+  async function verify(items,tr,max){let best=null;
+    for(const it of items.slice(0,max)){let r;try{r=await IA.meta(it.id)}catch(e){continue}if(!r||r.err)continue;
+      for(const t of r.tracks){const ts=titleScore(t.title,tr.title);if(ts<.7)continue;
+        const as=artistScore(tr.artist,`${t.artist} ${it.creator} ${it.title} ${t.album}`);
+        if(as!==null&&as<.5)continue;                       // wrong artist: not a match
+        let sc=ts*.6+(as===null?.25:as*.4);
+        if(VERS.test(t.title+' '+it.title)&&!VERS.test(tr.title))sc-=.2;
+        if(!best||sc>best.sc)best={it,r,t,sc}}
+      if(best&&best.sc>=.95)break}
+    return best&&best.sc>=.6?best:null}
   const andq=(field,s)=>{const t=toks(s).slice(0,6).map(IA.esc);return t.length?`${field}:(${t.join(' AND ')})`:''};
+  const aq=s=>{const t=artistToks(s).slice(0,4).map(IA.esc);return t.length?`creator:(${t.join(' AND ')})`:''};
   async function find(tr){
-    const A=andq('creator',tr.artist),T=andq('title',tr.title);let hit=null;
-    try{ // pass 1: strict - creator and title both match, then confirm the track exists in the item
-      if(A&&T){hit=await verify(await IA.lucene(`${A} AND ${T}`),tr.title,4)}
-      // pass 1b: same artist, track title inside the album
-      if(!hit&&A){hit=await verify(await IA.lucene(A),tr.title,5)}
-      if(hit)return{...hit,pass:1};
-      // pass 2: broader - title only (any artist), confirm the track title
-      if(T){hit=await verify(await IA.lucene(`${T} OR ${T.replace(/^title:/,'subject:')}`),tr.title,6);if(hit)return{...hit,pass:2}}
-      // pass 2b: broader still - first words of the title
-      const w=toks(tr.title).slice(0,3);if(w.length>=2&&w.length<toks(tr.title).length){hit=await verify(await IA.lucene(`title:(${w.map(IA.esc).join(' AND ')})`),tr.title,4);if(hit)return{...hit,pass:2}}
+    const A=aq(String(tr.artist).split(/[,;]/)[0]),T=andq('title',tr.title);
+    try{
+      let hit=null;
+      // pass 1 (strict): creator and title both match
+      if(A&&T){hit=await verify(await IA.lucene(`${A} AND ${T}`),tr,4);if(hit)return{...hit,pass:1}}
+      // pass 1b: same artist, look for the song inside their albums
+      if(A){hit=await verify(await IA.lucene(A),tr,6);if(hit)return{...hit,pass:1}}
+      // pass 2 (broader search): items whose title/subject mention the song, artist confirmed from the item details
+      if(T){hit=await verify(await IA.lucene(`${T} OR ${T.replace(/^title:/,'subject:')}`),tr,6);if(hit)return{...hit,pass:2}}
+      const w=toks(tr.title).slice(0,3);
+      if(w.length>=2&&w.length<toks(tr.title).length){hit=await verify(await IA.lucene(`title:(${w.map(IA.esc).join(' AND ')})`),tr,5);if(hit)return{...hit,pass:2}}
+      // pass 2b: artist name anywhere in the item text
+      if(tr.artist){const a2=artistToks(String(tr.artist).split(/[,;]/)[0]).slice(0,4).map(IA.esc);if(a2.length){hit=await verify(await IA.lucene(`(${a2.join(' AND ')}) AND (${w.length?w.map(IA.esc).join(' OR '):IA.esc(tr.title)})`),tr,6);if(hit)return{...hit,pass:2}}}
     }catch(e){if(!navigator.onLine)throw e}
     return null}
 
