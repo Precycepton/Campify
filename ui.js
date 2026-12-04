@@ -453,7 +453,7 @@ setInterval(()=>{if(S.sleep&&!S.sleep.eot)ui()},30000);
       const q=pref.q;if(q&&q.order&&q.order.length&&q.order.every(i=>S.songs.has(i))&&(q.base||[]).every(i=>S.songs.has(i))){S.q=q;S.cur=q.order[q.pos]||null;if(S.cur)S.resume={id:S.cur,t:pref.t||0};else S.q.pos=-1}}
   }catch(e){toast('Storage unavailable in this browser mode')}
   try{for(const s of S.songs.values()){if(!s.noArtist&&(!s.artist||/^unknown artist$/i.test(s.artist))){s.artist=s.url?'Internet Archive':'Imported MP3';s.noArtist=true;await dbPut('songs',s)}}dirtyLib()}catch(e){}
-  S.smode='au';try{await syncLocal()}catch(e){}
+  S.smode='au';try{await syncLocal()}catch(e){}try{if(typeof SP!=='undefined')setTimeout(()=>SP.boot(),400)}catch(e){}
   if(!S.wmig2){S.wmig2=1;S.wblur=0;S.wdim=20}if(!S.wmig){S.wmig=1;if(S.wall!=='custom')S.wall='online'}if(S.wall==='custom'&&!Wall.has)S.wall='online';if(!['online','moon','mountains','city','clouds','custom'].includes(S.wall))S.wall='online';if(!Array.isArray(S.wcats)||!S.wcats.length)S.wcats=['city'];
   applyVol(D());decks.forEach(prepDeck);FX.size();Wall.render();applyTheme();
   route();ui();if(S.cur){const s=S.songs.get(S.cur);updateMeta(s);applyAmbient(s)}

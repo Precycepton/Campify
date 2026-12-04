@@ -91,6 +91,48 @@ const SP=(()=>{
         if(ti>=0)tracks=rows.slice(1).map(r=>({title:(r[ti]||'').trim(),artist:ai>=0?String(r[ai]||'').split(/[;,]/)[0].trim():''})).filter(x=>x.title).slice(0,300)}}
       if(!tracks.length){stepForm('That file has no song names I can read. Use a CSV with a "Track Name" and "Artist Name" column (Exportify works).',true);return}
       begin({name:f.name.replace(/\.[^.]+$/,'').replace(/_/g,' '),tracks})};i.click()}
+  /* ----- Spotify login (PKCE, no secret, no backend) ----- */
+  const CID='95a47c08e5274f84a65e509898142a4c',SCOPE='playlist-read-private playlist-read-collaborative';
+  const redirect=()=>{let p=location.pathname.replace(/index\.html$/,'');if(!p.endsWith('/'))p+='/';return location.origin+p};
+  const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
+  const b64=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  const rnd=n=>b64(crypto.getRandomValues(new Uint8Array(n)));
+  async function connect(){const ver=rnd(48),state=rnd(12);
+    const ch=b64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(ver)));
+    lsSet('sp-ver',ver);lsSet('sp-state',state);
+    location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({response_type:'code',client_id:CID,scope:SCOPE,redirect_uri:redirect(),code_challenge_method:'S256',code_challenge:ch,state}).toString()}
+  async function tokenReq(body){const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:CID,...body})});
+    if(!r.ok)throw new Error('token '+r.status);const j=await r.json();
+    lsSet('sp-tok',j.access_token);lsSet('sp-exp',String(Date.now()+(j.expires_in-60)*1000));if(j.refresh_token)lsSet('sp-ref',j.refresh_token);return j.access_token}
+  async function token(){const t=lsGet('sp-tok');if(t&&+lsGet('sp-exp')>Date.now())return t;
+    const rf=lsGet('sp-ref');if(!rf)return null;try{return await tokenReq({grant_type:'refresh_token',refresh_token:rf})}catch(e){disconnect();return null}}
+  function disconnect(){['sp-tok','sp-exp','sp-ref','sp-ver','sp-state'].forEach(k=>lsSet(k,null))}
+  const connected=()=>!!(lsGet('sp-ref')||lsGet('sp-tok'));
+  async function api(url){const t=await token();if(!t)throw new Error('auth');
+    const r=await fetch(url.startsWith('http')?url:'https://api.spotify.com/v1'+url,{headers:{Authorization:'Bearer '+t}});
+    if(r.status===401){disconnect();throw new Error('auth')}if(!r.ok)throw new Error('api '+r.status);return r.json()}
+  async function myPlaylists(){const out=[];let u='/me/playlists?limit=50';for(let i=0;u&&i<10;i++){const j=await api(u);out.push(...(j.items||[]).filter(Boolean));u=j.next}return out}
+  async function myTracks(id){const out=[];
+    const walk=async base=>{let u=base+'?limit=100';for(let i=0;u&&i<10;i++){const j=await api(u);for(const x of j.items||[]){const t=x&&(x.track||x.item);if(!t||!t.name||t.is_local)continue;out.push({title:t.name,artist:(t.artists&&t.artists[0]&&t.artists[0].name)||''})}u=j.next}};
+    try{await walk(`/playlists/${id}/tracks`)}catch(e){if(e.message==='auth')throw e;out.length=0;await walk(`/playlists/${id}/items`)}
+    return out.slice(0,300)}
+  async function boot(){const u=new URL(location.href),code=u.searchParams.get('code'),st=u.searchParams.get('state'),err=u.searchParams.get('error');
+    if(!code&&!err)return;if(!st||st!==lsGet('sp-state'))return;
+    history.replaceState(null,'',redirect());
+    if(err){toast('Spotify connection cancelled');return}
+    try{await tokenReq({grant_type:'authorization_code',code,redirect_uri:redirect(),code_verifier:lsGet('sp-ver')||''});lsSet('sp-ver',null);lsSet('sp-state',null);picker()}
+    catch(e){toast('Couldn\u2019t connect to Spotify')}}
+  async function picker(){
+    sheet(`<h3>Your Spotify playlists</h3><div class="iaload"><i class="spin"></i>Loading\u2026</div>`,()=>{});
+    let l;try{l=await myPlaylists()}catch(e){stepForm(e.message==='auth'?'Spotify sign-in expired. Connect again.':'Couldn\u2019t load your playlists from Spotify.',false);return}
+    if(!l.length){stepForm('No playlists found on that Spotify account.',false);return}
+    sheet(`<h3>Your Spotify playlists</h3><div style="max-height:55vh;overflow:auto">${l.map((p,i)=>`<button class="spp" style="width:100%;text-align:left;margin:0 0 6px" data-a="p:${i}"><span class="t">${esc(p.name||'Untitled')}</span><span class="a">${(p.tracks&&p.tracks.total!=null)?p.tracks.total+' songs':''}</span></button>`).join('')}</div>
+      <div class="btns"><button class="btn ghost" data-a="out">Disconnect Spotify</button><button class="btn ghost" data-a="cancel">Cancel</button></div>`,async a=>{
+      if(a==='out'){disconnect();toast('Disconnected from Spotify');closeSheet();return}
+      if(!a.startsWith('p:')){closeSheet();return}
+      const p=l[+a.slice(2)];sheet(`<h3>${esc(p.name)}</h3><div class="iaload"><i class="spin"></i>Reading playlist\u2026</div>`,()=>{});
+      let tracks;try{tracks=await myTracks(p.id)}catch(e){stepForm('Spotify wouldn\u2019t let Auralis read that playlist. Try a playlist you created, or use the link or CSV option.',true);return}
+      begin({name:p.name,tracks})})}
   /* ----- UI ----- */
   let run=null;
   const q=s=>document.querySelector('#sheet '+s);
@@ -100,9 +142,11 @@ const SP=(()=>{
       ${msg?`<div class="iaerr sm" style="margin:0 0 10px">${esc(msg)}</div>`:''}
       <label class="fld">Playlist link<input id="spurl" inputmode="url" autocomplete="off" placeholder="https://open.spotify.com/playlist/…" value="${esc(keep&&keep.url||'')}"></label>
       ${showPaste?`<label class="fld">Or paste song names (one per line, “Song - Artist”)<textarea id="sptxt" class="ta" style="min-height:130px">${esc(keep&&keep.txt||'')}</textarea></label>`:''}
-      <button class="btn ghost sm" data-a="csv" style="margin:2px 0 10px">Upload a CSV instead (Exportify)</button>
+      <button class="btn ghost sm" data-a="${connected()?'mine':'connect'}" style="margin:2px 6px 10px 0">${connected()?'Choose from my Spotify playlists':'Connect Spotify (your playlists)'}</button><button class="btn ghost sm" data-a="csv" style="margin:2px 0 10px">Upload a CSV instead (Exportify)</button>
       <div class="btns"><button class="btn ghost" data-a="cancel">Cancel</button><button class="btn" data-a="go">Import</button></div>`,async a=>{
         if(a==='csv'){pickCsv();return}
+        if(a==='connect'){connect();return}
+        if(a==='mine'){picker();return}
         if(a!=='go'){closeSheet();return}
         const url=(q('#spurl')||{}).value||'',txt=(q('#sptxt')||{}).value||'';
         if(txt.trim()){return begin({name:'Spotify import',tracks:parseList(txt)})}
@@ -150,4 +194,4 @@ const SP=(()=>{
     sheet(`<h3>Playlist created</h3><p class="hint" style="margin:0 0 8px"><b>${esc(p.name)}</b> has ${ids.length} of ${n} songs. ${nf.length} not found.</p>
       ${nf.length?`<div class="qh">Not found</div><div style="max-height:34vh;overflow:auto">${nf.map(t=>`<div class="a" style="padding:4px 0">${esc(t.title)}${t.artist?' \u2014 '+esc(t.artist):''}</div>`).join('')}</div>`:''}
       <div class="btns"><button class="btn ghost" data-a="done">Close</button><button class="btn" data-a="open">Open playlist</button></div>`,a=>{closeSheet();if(a==='open')go('pl/'+p.id)})}
-  return{open:()=>stepForm('',false),parse,idOf,norm,titleMatch,parseList}})();
+  return{open:()=>stepForm('',false),boot,parse,idOf,norm,titleMatch,parseList}})();
