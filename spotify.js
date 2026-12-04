@@ -42,35 +42,29 @@ const SP=(()=>{
     const first=toks(String(want).split(/[,;&]/)[0]).filter(x=>x!=='the');const f=first.length?first.filter(x=>h.has(x)).length/first.length:0;
     const all=w.filter(x=>h.has(x)).length/w.length;return Math.max(f,all*.9)}
   const VERS=/\b(live|remix|karaoke|instrumental|cover|demo|acoustic|sped up|slowed|reverb|medley|tribute)\b/i;
-  async function verify(items,tr,max){let best=null;
+  async function verify(items,tr,max){const out=[];
     for(const it of items.slice(0,max)){let r;try{r=await IA.meta(it.id)}catch(e){continue}if(!r||r.err)continue;
       for(const t of r.tracks){const ts=titleScore(t.title,tr.title);if(ts<.7)continue;
         const as=artistScore(tr.artist,`${t.artist} ${it.creator} ${it.title} ${t.album}`);
-        if(as!==null&&as<.5)continue;                       // wrong artist: not a match
+        if(as!==null&&as<.5)continue;                       // wrong artist: not a candidate
         let sc=ts*.6+(as===null?.25:as*.4);
         if(VERS.test(t.title+' '+it.title)&&!VERS.test(tr.title))sc-=.2;
-        if(!best||sc>best.sc)best={it,r,t,sc}}
-      if(best&&best.sc>=.95)break}
-    return best&&best.sc>=.6?best:null}
+        if(sc>=.6)out.push({it,r,t,sc})}}
+    return out.sort((x,y)=>y.sc-x.sc)}
   const andq=(field,s)=>{const t=toks(s).slice(0,6).map(IA.esc);return t.length?`${field}:(${t.join(' AND ')})`:''};
   const aq=s=>{const t=artistToks(s).slice(0,4).map(IA.esc);return t.length?`creator:(${t.join(' AND ')})`:''};
   async function find(tr){
-    const A=aq(String(tr.artist).split(/[,;]/)[0]),T=andq('title',tr.title);
+    const A=aq(String(tr.artist).split(/[,;]/)[0]),T=andq('title',tr.title),w=toks(tr.title).slice(0,3);let hits=[];
+    const seen=new Set(),add=l=>{for(const h of l){const k=h.it.id+'/'+h.t.name;if(!seen.has(k)){seen.add(k);hits.push(h)}}};
     try{
-      let hit=null;
-      // pass 1 (strict): creator and title both match
-      if(A&&T){hit=await verify(await IA.lucene(`${A} AND ${T}`),tr,4);if(hit)return{...hit,pass:1}}
-      // pass 1b: same artist, look for the song inside their albums
-      if(A){hit=await verify(await IA.lucene(A),tr,6);if(hit)return{...hit,pass:1}}
-      // pass 2 (broader search): items whose title/subject mention the song, artist confirmed from the item details
-      if(T){hit=await verify(await IA.lucene(`${T} OR ${T.replace(/^title:/,'subject:')}`),tr,6);if(hit)return{...hit,pass:2}}
-      const w=toks(tr.title).slice(0,3);
-      if(w.length>=2&&w.length<toks(tr.title).length){hit=await verify(await IA.lucene(`title:(${w.map(IA.esc).join(' AND ')})`),tr,5);if(hit)return{...hit,pass:2}}
-      // pass 2b: artist name anywhere in the item text
-      if(tr.artist){const a2=artistToks(String(tr.artist).split(/[,;]/)[0]).slice(0,4).map(IA.esc);if(a2.length){hit=await verify(await IA.lucene(`(${a2.join(' AND ')}) AND (${w.length?w.map(IA.esc).join(' OR '):IA.esc(tr.title)})`),tr,6);if(hit)return{...hit,pass:2}}}
+      if(A&&T)add(await verify(await IA.lucene(`${A} AND ${T}`),tr,4));          // pass 1: creator + title
+      if(A)add(await verify(await IA.lucene(A),tr,6));                              // same artist's albums
+      if(!hits.length){                                                            // pass 2: broader searches
+        if(T)add(await verify(await IA.lucene(`${T} OR ${T.replace(/^title:/,'subject:')}`),tr,6));
+        if(!hits.length&&w.length>=2&&w.length<toks(tr.title).length)add(await verify(await IA.lucene(`title:(${w.map(IA.esc).join(' AND ')})`),tr,5));
+        if(!hits.length&&tr.artist){const a2=artistToks(String(tr.artist).split(/[,;]/)[0]).slice(0,4).map(IA.esc);if(a2.length)add(await verify(await IA.lucene(`(${a2.join(' AND ')}) AND (${w.length?w.map(IA.esc).join(' OR '):IA.esc(tr.title)})`),tr,6))}}
     }catch(e){if(!navigator.onLine)throw e}
-    return null}
-
+    return hits.sort((x,y)=>y.sc-x.sc).slice(0,6)}
   function pickCsv(){const i=document.createElement('input');i.type='file';i.accept='.csv,text/csv,text/plain,.txt';
     i.onchange=async()=>{const f=i.files[0];if(!f)return;const t=await f.text();let tracks=[];
       if(/\.txt$/i.test(f.name)){tracks=parseList(t)}else{const rows=parseCSV(t);if(rows.length>=2){const hd=rows[0].map(x=>x.toLowerCase().trim()),ti=hd.findIndex(x=>/^(track name|track|title|name|song)$/.test(x)),ai=hd.findIndex(x=>/^(artist name\(s\)|artist name|artists?|artist\(s\))$/.test(x));
@@ -100,21 +94,40 @@ const SP=(()=>{
         begin(pl)}) }
   async function begin(pl){
     const tracks=pl.tracks,n=tracks.length;if(!n){stepForm('No songs found in that list.',true);return}
-    const job=run={cancel:false};let done=0,found=[],miss=[],idx=0;
+    const job=run={cancel:false};let done=0,idx=0;const cands=new Array(n).fill(null);
     const draw=cur=>{const bar=q('#spbar'),t=q('#sptxt2');if(bar)bar.style.width=(done/n*100)+'%';if(t)t.textContent=cur||''};
-    sheet(`<h3>Importing “${esc(pl.name||'Spotify playlist')}”</h3><p class="hint" style="margin:0 0 8px"><span id="spcount">0</span> of ${n} checked · <span id="spok">0</span> found</p><div class="mprog" style="position:relative;left:0;right:0;bottom:0;height:6px;margin:6px 0 10px"><i id="spbar" style="width:0%"></i></div><div class="a" id="sptxt2" style="min-height:18px;font-size:12px"></div><div class="btns"><button class="btn ghost" data-a="stop">Cancel</button></div>`,a=>{if(a==='stop'){job.cancel=true;closeSheet();toast('Import cancelled')}},()=>{job.cancel=true});
-    const upd=()=>{const c=q('#spcount'),o=q('#spok');if(c)c.textContent=done;if(o)o.textContent=found.length};
-    const worker=async()=>{while(!job.cancel){const i=idx++;if(i>=n)return;const tr=tracks[i];draw(`${tr.title}${tr.artist?' — '+tr.artist:''}`);
-        let r=null;try{r=await find(tr)}catch(e){}
-        if(r)found[i]={tr,r};else miss[i]=tr;done++;upd();draw();await sleep(150)}};
+    sheet(`<h3>Searching for \u201c${esc(pl.name||'Spotify playlist')}\u201d</h3><p class="hint" style="margin:0 0 8px"><span id="spcount">0</span> of ${n} checked \u00b7 <span id="spok">0</span> with matches</p><div class="mprog" style="position:relative;left:0;right:0;bottom:0;height:6px;margin:6px 0 10px"><i id="spbar" style="width:0%"></i></div><div class="a" id="sptxt2" style="min-height:18px;font-size:12px"></div><div class="btns"><button class="btn ghost" data-a="stop">Cancel</button></div>`,a=>{if(a==='stop'){job.cancel=true;closeSheet();toast('Import cancelled')}},()=>{job.cancel=true});
+    const upd=()=>{const c=q('#spcount'),o=q('#spok');if(c)c.textContent=done;if(o)o.textContent=cands.filter(x=>x&&x.length).length};
+    const worker=async()=>{while(!job.cancel){const i=idx++;if(i>=n)return;const tr=tracks[i];draw(`${tr.title}${tr.artist?' \u2014 '+tr.artist:''}`);
+        let r=[];try{r=await find(tr)}catch(e){}cands[i]=r;done++;upd();draw();await sleep(150)}};
     await Promise.all([worker(),worker()]);
     if(job.cancel)return;
-    const ids=[],seen=new Set();
-    for(let i=0;i<n;i++){const f=found[i];if(!f)continue;const s=await IA.persist(f.r.it,f.r.r,f.r.t,`${tracks[i].title} ${tracks[i].artist}`);if(!seen.has(s.id)){seen.add(s.id);ids.push(s.id)}}
-    const nf=miss.filter(Boolean);
-    if(!ids.length){sheet(`<h3>No songs found</h3><p class="hint">None of the ${n} songs were found on the Internet Archive (only freely licensed music is searched), so no playlist was made.</p><div class="btns"><button class="btn" data-a="done">Close</button></div>`,()=>closeSheet());return}
-    let p=await newPlaylist(pl.name||'Spotify import',ids);render();
+    // one clear, exact match: use it. Anything less certain or several matches: ask the user.
+    const chosen=new Array(n).fill(null),ask=[];
+    for(let i=0;i<n;i++){const l=cands[i]||[];if(l.length===1&&l[0].sc>=.9)chosen[i]=l[0];else if(l.length>=1)ask.push(i)}
+    const pv=new Audio();pv.preload='none';let pvOn=-1;const stopPv=()=>{try{pv.pause()}catch(e){}pvOn=-1};
+    const done2=()=>{stopPv();finish(pl,tracks,chosen)};
+    let k=0;
+    const show=()=>{if(k>=ask.length){done2();return}
+      const i=ask[k],tr=tracks[i],l=cands[i];
+      sheet(`<h3>Which one is this?</h3><p class="hint" style="margin:0 0 10px"><b>${esc(tr.title)}</b>${tr.artist?' \u2014 '+esc(tr.artist):''}<br><span style="opacity:.7">Song ${k+1} of ${ask.length} to check</span></p>
+        ${l.map((h,j)=>`<div class="spo"><button class="ib" data-a="pv:${j}" aria-label="Preview">${ic('play')}</button><button class="spp" data-a="pick:${j}"><span class="t">${esc(h.t.title)}</span><span class="a">${esc(h.t.artist||h.it.creator||'Internet Archive')}${h.t.album?' \u00b7 '+esc(h.t.album):''}${h.t.dur?' \u00b7 '+fmt(h.t.dur):''} \u00b7 ${esc(h.r.lic.label)}</span></button></div>`).join('')}
+        <button class="btn ghost" data-a="none" style="width:100%;margin-top:8px">None of these</button>
+        <div class="btns"><button class="btn ghost" data-a="auto">Pick best for the rest</button><button class="btn ghost" data-a="stop">Cancel</button></div>`,a=>{
+          const [kind,j]=a.split(':');
+          if(kind==='pv'){const h=l[+j];if(pvOn===+j){stopPv();return}try{if(typeof pauseAll==='function')pauseAll()}catch(e){}pv.src=h.t.url;pv.play().catch(()=>toast('Couldn\u2019t preview this one'));pvOn=+j;return}
+          stopPv();
+          if(kind==='pick'){chosen[i]=l[+j];k++;show()}
+          else if(kind==='none'){k++;show()}
+          else if(kind==='auto'){for(;k<ask.length;k++)chosen[ask[k]]=cands[ask[k]][0];done2()}
+          else{closeSheet();toast('Import cancelled')}},()=>{stopPv()})};
+    show()}
+  async function finish(pl,tracks,chosen){const n=tracks.length;
+    const ids=[],seen=new Set(),nf=[];
+    for(let i=0;i<n;i++){const f=chosen[i];if(!f){nf.push(tracks[i]);continue}const s=await IA.persist(f.it,f.r,f.t,`${tracks[i].title} ${tracks[i].artist}`);if(!seen.has(s.id)){seen.add(s.id);ids.push(s.id)}}
+    if(!ids.length){sheet(`<h3>No songs found</h3><p class="hint">None of the ${n} songs were matched on the Internet Archive (only freely licensed music is searched), so no playlist was made.</p><div class="btns"><button class="btn" data-a="done">Close</button></div>`,()=>closeSheet());return}
+    const p=await newPlaylist(pl.name||'Spotify import',ids);render();
     sheet(`<h3>Playlist created</h3><p class="hint" style="margin:0 0 8px"><b>${esc(p.name)}</b> has ${ids.length} of ${n} songs. ${nf.length} not found.</p>
-      ${nf.length?`<div class="qh">Not found</div><div style="max-height:34vh;overflow:auto">${nf.map(t=>`<div class="a" style="padding:4px 0">${esc(t.title)}${t.artist?' — '+esc(t.artist):''}</div>`).join('')}</div>`:''}
+      ${nf.length?`<div class="qh">Not found</div><div style="max-height:34vh;overflow:auto">${nf.map(t=>`<div class="a" style="padding:4px 0">${esc(t.title)}${t.artist?' \u2014 '+esc(t.artist):''}</div>`).join('')}</div>`:''}
       <div class="btns"><button class="btn ghost" data-a="done">Close</button><button class="btn" data-a="open">Open playlist</button></div>`,a=>{closeSheet();if(a==='open')go('pl/'+p.id)})}
   return{open:()=>stepForm('',false),parse,idOf,norm,titleMatch,parseList}})();
